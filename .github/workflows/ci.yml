@@ -29,7 +29,8 @@ jobs:
           persist-credentials: false
 
       # uv installs the Python version pinned in backend/.python-version (3.12).
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv publishes no floating major tag (v10), so it is pinned to a release SHA.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
