@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HS-04 host page</title>
+<style>
+  body{margin:0;font-family:system-ui;display:grid;grid-template-rows:auto 1fr 12rem;height:100vh}
+  header{padding:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;background:#222;color:#fff}
+  header input{flex:1;min-width:12rem}
+  iframe{width:100%;height:100%;border:0}
+  #log{margin:0;overflow:auto;background:#111;color:#9f9;padding:.5rem;font-size:12px}
+  #banner{display:none;background:#fc3;color:#000;padding:.5rem}
+</style>
+</head>
+<body>
+<header>
+  <button data-src="/browse/printables/">Printables home</button>
+  <button data-src="/browse/printables/model/3161-3d-benchy">Benchy (real)</button>
+  <button data-src="/browse/printables/__hs/fixture/model/3161-3d-benchy">Fixture page</button>
+  <input id="paste" placeholder="Paste a Printables model link">
+  <button id="resolve">Resolve</button>
+</header>
+<div>
+  <div id="banner">Printables blocked the proxy (Cloudflare challenge). Use <b>Paste link</b> or upload the file.</div>
+  <iframe id="frame" title="Printables" src="about:blank"></iframe>
+</div>
+<pre id="log"></pre>
+<script>
+const log = (...a) => {
+  const el = document.getElementById("log");
+  el.textContent = a.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ") + "\n" + el.textContent;
+};
+const frame = document.getElementById("frame");
+const banner = document.getElementById("banner");
+document.querySelectorAll("header button[data-src]").forEach(b => b.onclick = () => {
+  banner.style.display = "none";
+  frame.src = b.dataset.src;
+  log("load", b.dataset.src);
+});
+window.addEventListener("message", (ev) => {
+  if (ev.origin !== location.origin) return;  // proxied pages share our origin
+  const m = ev.data || {};
+  if (m.type === "hs:download") log("DOWNLOAD", m);
+  else if (m.type === "hs:blocked") { banner.style.display = "block"; log("BLOCKED", m); }
+});
+document.getElementById("resolve").onclick = async () => {
+  const url = document.getElementById("paste").value.trim();
+  const r = await fetch("/resolve?url=" + encodeURIComponent(url));
+  log("RESOLVE " + r.status, await r.json());
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FIXTURE - Printables-like model page (not the real site)</title>
+<style>body{font-family:system-ui;padding:1rem}li{margin:.4rem 0}#out{white-space:pre-wrap;background:#eee;padding:.5rem}</style>
+</head>
+<body>
+<p><b>Offline fixture.</b> Mimics how the Printables front end asks for a
+download link (GraphQL <code>getDownloadLink</code>). It exists because the real
+model pages are behind a Cloudflare challenge for server-side fetches.</p>
+<h1>3D BENCHY (fixture, model 3161)</h1>
+<ul>
+  <li>3dbenchy.stl <button data-file-id="49068" class="dl" data-transport="fetch">Download</button></li>
+  <li>3dbenchy_015mm_pla_mk3_2h.gcode <button data-file-id="13745" class="dl" data-transport="xhr" data-type="gcode">Download</button></li>
+  <li><button id="all">Download all model files</button></li>
+  <li><a href="https://files.printables.com/example/3dbenchy.stl" download>Direct file link</a> (DOM-layer test)</li>
+</ul>
+<h2>What the page got back</h2>
+<div id="out">(nothing yet)</div>
+<script>
+const MUTATION = "mutation GetDownloadLink($id: ID!, $modelId: ID!, $fileType: DownloadFileTypeEnum!, $source: DownloadSourceEnum!) { getDownloadLink(id: $id, printId: $modelId, fileType: $fileType, source: $source) { ok errors { field messages } output { link count ttl } } }";
+// Same URL shape the proxied front end would use after rewrite.
+const API = "https://api.printables.com/graphql/".replace("https://api.printables.com", "/browse/printables/__api");
+const out = (t) => document.getElementById("out").textContent = t;
+const body = (id, fileType) => JSON.stringify({operationName: "GetDownloadLink", query: MUTATION,
+  variables: {id, modelId: "3161", fileType, source: "model_detail"}});
+function viaFetch(id, type) {
+  fetch(API, {method: "POST", headers: {"content-type": "application/json"}, body: body(id, type)})
+    .then(r => r.text()).then(out);
+}
+function viaXhr(id, type) {
+  const x = new XMLHttpRequest();
+  x.open("POST", API);
+  x.setRequestHeader("content-type", "application/json");
+  x.onload = () => out(x.responseText);
+  x.send(body(id, type));
+}
+document.querySelectorAll("button.dl").forEach(b => b.addEventListener("click", () =>
+  (b.dataset.transport === "xhr" ? viaXhr : viaFetch)(b.dataset.fileId, b.dataset.type || "stl")));
+document.getElementById("all").addEventListener("click", () => viaFetch("3161", "pack"));
+</script>
+</body>
+</html>
