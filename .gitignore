@@ -1,0 +1,30 @@
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Claude Code local state
+.claude/
+
+# Secrets & local config
+.env
+*.pem
+*.key
+certs/
+
+# Runtime data
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+.svelte-kit/
+coverage/
