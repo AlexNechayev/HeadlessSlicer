@@ -5,7 +5,9 @@ description = "HeadlessSlicer API: slice and print from an iPhone via a headless
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "aiosqlite>=0.22.1",
     "fastapi>=0.115",
+    "pydantic-settings>=2.16.4",
     "uvicorn[standard]>=0.30",
 ]
 
@@ -34,3 +36,8 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "ASYNC"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+filterwarnings = [
+    # Starlette's TestClient (used for the WebSocket tests) prefers the httpx2 fork; the
+    # project standardises on httpx (ADR 0001), which still works.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:UserWarning",
+]

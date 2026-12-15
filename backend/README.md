@@ -3,10 +3,87 @@
 Python 3.12 + FastAPI, managed with [uv](https://docs.astral.sh/uv/).
 
 ```sh
-uv sync                                          # create .venv and install deps
-uv run uvicorn headlessslicer.main:app --reload  # dev server on :8000
+uv sync                                                 # create .venv and install deps
+HS_DATA_DIR=./data uv run python -m headlessslicer     # serve on :8000, every log line JSON
+HS_DATA_DIR=./data uv run uvicorn headlessslicer.main:app --reload  # dev server with reload
 uv run ruff check . && uv run ruff format --check .
 uv run pytest
 ```
 
 Or use the root `Makefile` (`make install`, `make check`).
+
+`python -m headlessslicer` is the production entry point: uvicorn's own startup lines are
+JSON too. Under plain `uvicorn` the first couple of lines are uvicorn's text format; JSON
+logging takes over when the app starts.
+
+## Configuration
+
+All settings come from environment variables with the `HS_` prefix
+(`src/headlessslicer/config.py`).
+
+| Variable | Default | Description |
+|---|---|---|
+| `HS_DATA_DIR` | `/data` | Root of persistent state. The SQLite database is `$HS_DATA_DIR/app.db`. Created at startup if missing. Point it somewhere writable for local dev (e.g. `./data`, which git ignores). |
+| `HS_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` (case-insensitive). |
+| `HS_MOONRAKER_URL` | unset | Moonraker base URL, e.g. `http://printer.lan:7125`. Optional for now; used by the printer integration. |
+| `HS_HOST` | `0.0.0.0` | Bind address for `python -m headlessslicer`. Use the LAN interface address to avoid listening elsewhere (PRD §8). |
+| `HS_PORT` | `8000` | Port for `python -m headlessslicer`. |
+
+## Layout
+
+```
+src/headlessslicer/
+  __main__.py      python -m headlessslicer (uvicorn with JSON logging)
+  main.py          create_app() factory + lifespan (logging, DB + migrations, event bus)
+  config.py        Settings (pydantic-settings, HS_ prefix)
+  logging.py       JSON formatter, configure_logging(), request_id context var
+  events.py        Event envelope + in-process EventBus
+  db/
+    __init__.py    Database: the SQLite connection (aiosqlite), ping()
+    migrate.py     migration runner
+    migrations/    NNNN_name.sql files
+  api/
+    __init__.py    api_router (everything under /api)
+    deps.py        SettingsDep, DatabaseDep, EventBusDep
+    middleware.py  request ids (X-Request-ID) + access log
+    health.py      GET /api/health
+    ws.py          /api/ws
+```
+
+## API
+
+- `GET /api/health`: `{"status": "ok", "version": "...", "database": {"reachable": true,
+  "schema_version": 1}}`. Returns 503 with `"status": "degraded"` when SQLite does not answer.
+- `/api/ws`: WebSocket. Every message is an event envelope
+  `{"type": "printer.status", "ts": "2026-12-15T10:00:00Z", "data": {...}}`. The first
+  message after connecting is `hello` (`data.version`). When the server shuts down it closes
+  the socket with code 1001; reconnect with backoff.
+
+Every HTTP response carries an `X-Request-ID` header (taken from the request when it sends
+one, otherwise generated). Log lines written while handling the request include it.
+
+## Publishing events
+
+Anything that should reach connected clients goes through the `EventBus` on
+`app.state.event_bus` (or the `EventBusDep` dependency in a route):
+
+```python
+bus.publish("slice.progress", {"job_id": job_id, "percent": 42})  # dict payload
+bus.publish("printer.status", status_model)  # or a pydantic model
+```
+
+Use dotted `area.name` types. `publish` never blocks; a client that falls behind loses its
+oldest queued events (100 per client). Call it from the event loop; from a thread use
+`loop.call_soon_threadsafe(bus.publish, ...)`.
+
+## Database migrations
+
+Migrations run automatically at startup. To change the schema, add the next numbered file to
+`src/headlessslicer/db/migrations/`, e.g. `0002_filament_mapping.sql`:
+
+- name it `NNNN_lowercase_name.sql` with the next free four-digit number;
+- write plain SQL without `BEGIN`/`COMMIT`: the runner wraps each file in a transaction
+  together with its row in `schema_migrations`, so a failing migration leaves nothing behind;
+- never edit a migration that has been merged; add a new one instead.
+
+The app refuses to start against a database whose schema is newer than the build knows.
