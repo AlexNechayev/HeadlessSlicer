@@ -1,0 +1,120 @@
+# CI: lint, test and build on every PR and on every push to main.
+#
+# The job names (Backend, Frontend, Docker build) are the status checks that
+# branch protection can require, so keep them stable.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels the run it supersedes. Runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # uv installs the Python version pinned in backend/.python-version (3.12).
+      # setup-uv publishes no floating major tag (v10), so it is pinned to a release SHA.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install
+        run: make install-backend
+
+      - name: Lint
+        run: make lint-backend
+
+      - name: Test
+        run: make test-backend
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # pnpm version comes from "packageManager" in frontend/package.json.
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install
+        run: make install-frontend
+
+      - name: Lint
+        run: make lint-frontend
+
+      - name: Test
+        run: make test-frontend
+
+      - name: Build
+        working-directory: frontend
+        run: pnpm build
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Builds every tracked Dockerfile outside spikes/, using its own directory as
+      # the build context. Images are never pushed. Skips when there are none.
+      - name: Find Dockerfiles
+        id: find
+        run: |
+          files="$(git ls-files ':(glob)**/Dockerfile' ':(exclude,glob)spikes/**')"
+          if [ -z "$files" ]; then
+            echo "No Dockerfiles outside spikes/, nothing to build."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Dockerfiles to build:"
+            echo "$files"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build images (no push)
+        if: steps.find.outputs.found == 'true'
+        run: |
+          status=0
+          while IFS= read -r file; do
+            context="$(dirname "$file")"
+            name="$(echo "$context" | tr '[:upper:]/' '[:lower:]-')"
+            [ "$name" = "." ] && name="root"
+            tag="headlessslicer-ci/${name}:ci"
+            echo "::group::docker build $file"
+            if ! docker build --file "$file" --tag "$tag" "$context"; then
+              echo "::error file=$file::docker build failed"
+              status=1
+            fi
+            echo "::endgroup::"
+          done < <(git ls-files ':(glob)**/Dockerfile' ':(exclude,glob)spikes/**')
+          exit "$status"
