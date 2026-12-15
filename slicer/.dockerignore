@@ -1,0 +1,4 @@
+# Only bin/ and selftest/ are copied into the image.
+README.md
+Dockerfile
+.dockerignore

@@ -1,0 +1,97 @@
+# HeadlessSlicer: the whole system on one Docker host.
+#
+#   cp .env.example .env    # optional: every setting has a default
+#   make up                 # docker compose up -d --wait  (builds images if missing)
+#   make logs / make down / make images
+#
+# web    Caddy: the PWA plus /api/* (incl. the /api/ws WebSocket) proxied to api.
+#        The only service with a published port.
+# api    FastAPI backend.
+# slicer Pinned OrcaSlicer CLI. Until HS-18 it only self-tests (slices a cube) and idles.
+#
+# api and slicer share the data volume at /data (profiles, jobs, app.db; PRD §4) and
+# run as the same UID (10001). slicer sits on an internal network only: no internet.
+
+name: headlessslicer
+
+services:
+  web:
+    build:
+      context: ./frontend
+    image: headlessslicer/web:${HS_IMAGE_TAG:-local}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    # LAN-only by design (PRD §8): set HS_BIND_ADDRESS to the host's LAN IP to avoid
+    # listening on every interface.
+    ports:
+      - "${HS_BIND_ADDRESS:-0.0.0.0}:${HS_HTTP_PORT:-8080}:80"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - edge
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+
+  api:
+    build:
+      context: ./backend
+    image: headlessslicer/api:${HS_IMAGE_TAG:-local}
+    restart: unless-stopped
+    environment:
+      - HS_DATA_DIR=/data
+      - HS_LOG_LEVEL=${HS_LOG_LEVEL:-INFO}
+      # Passed only when set (in .env or the shell): the API rejects an empty URL.
+      - HS_MOONRAKER_URL
+    volumes:
+      - ${HS_DATA_VOLUME:-hs-data}:/data
+    networks:
+      - edge
+      - internal
+    healthcheck:
+      test: ["CMD", "python", "/usr/local/bin/hs-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  slicer:
+    build:
+      context: ./slicer
+      args:
+        ORCA_VERSION: ${HS_ORCA_VERSION:-2.4.2}
+        ORCA_SHA256: ${HS_ORCA_SHA256:-}
+    image: headlessslicer/slicer:orca-${HS_ORCA_VERSION:-2.4.2}
+    restart: unless-stopped
+    volumes:
+      - ${HS_DATA_VOLUME:-hs-data}:/data
+    networks:
+      - internal
+    # Large models are OOM-killed below 1 GB (HS-01); exit 137 means out of memory.
+    mem_limit: ${HS_SLICER_MEMORY:-2g}
+    healthcheck:
+      test: ["CMD", "hs-slicer-healthcheck"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  # /data of api and slicer (unless HS_DATA_VOLUME is a host path).
+  hs-data:
+  # Caddy's state (certificates from HS-09 on) and autosaved config.
+  caddy-data:
+  caddy-config:
+
+networks:
+  # web <-> api, and api's outbound access (Moonraker, Printables metadata).
+  edge:
+  # api <-> slicer, no outbound access.
+  internal:
+    internal: true

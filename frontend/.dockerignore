@@ -1,0 +1,7 @@
+# The image is built from sources; local installs and builds are not copied in.
+node_modules/
+dist/
+coverage/
+.svelte-kit/
+Dockerfile
+.dockerignore

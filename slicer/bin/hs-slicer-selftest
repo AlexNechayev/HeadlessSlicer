@@ -1,0 +1,37 @@
+#!/bin/sh
+# Slices the reference 20 mm cube with the bundled flattened profiles and checks the
+# result. Exit 0 on success. Usage: hs-slicer-selftest [OUTPUT_DIR]
+set -eu
+
+fixtures=/opt/headlessslicer/selftest
+out="${1:-/tmp/hs-slicer-selftest}"
+
+rm -rf "$out"
+mkdir -p "$out"
+
+if ! orca-slicer \
+  --slice 0 \
+  --load-settings "$fixtures/machine.json;$fixtures/process.json" \
+  --load-filaments "$fixtures/filament.json" \
+  --outputdir "$out" \
+  --logfile "$out/orca.log" --debug 3 \
+  "$fixtures/cube_20mm.stl" >"$out/stdout.txt" 2>&1; then
+  echo "selftest: orca-slicer failed" >&2
+  cat "$out/stdout.txt" "$out/result.json" >&2 2>/dev/null || true
+  exit 1
+fi
+
+# result.json is the source of truth (see spikes/orca-cli/FINDINGS.md).
+if ! grep -Eq '"return_code": *0[,}[:space:]]' "$out/result.json"; then
+  echo "selftest: unexpected result.json" >&2
+  cat "$out/result.json" >&2
+  exit 1
+fi
+if ! grep -q '^; estimated printing time' "$out/plate_1.gcode"; then
+  echo "selftest: plate_1.gcode missing or has no time estimate" >&2
+  exit 1
+fi
+
+echo "selftest: OrcaSlicer $(cat /opt/orca/VERSION) sliced the 20 mm cube:" \
+  "$(grep -c '' "$out/plate_1.gcode") lines of G-code," \
+  "$(grep -m1 '^; estimated printing time' "$out/plate_1.gcode" | sed 's/^; //')"
