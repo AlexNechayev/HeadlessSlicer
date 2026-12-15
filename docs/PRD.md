@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v1.0 |
+| **Status** | Draft v1.1 — model import changed after the HS-04 spike |
 | **Date** | 2026-12-14 |
 | **Owner** | Project owner (single user) |
 | **Scope** | Self-hosted, LAN-only, mobile-first "find a model → slice → print" workflow for one Klipper printer |
@@ -15,7 +15,7 @@ Printing a model on my custom Klipper printer today requires a desktop: find the
 
 Bambu Handy proves the better workflow: browse a model on your phone, tap print, get a notification when it's done. That experience is locked to Bambu hardware and cloud.
 
-**HeadlessSlicer** brings that workflow to a self-hosted setup: a phone-friendly web app, served from my Proxmox server on the LAN, that lets me browse Printables, pick a model, choose presets, slice server-side with the *same* OrcaSlicer engine and profiles I use on the desktop, and start the print on my Klipper printer — no desktop involved.
+**HeadlessSlicer** brings that workflow to a self-hosted setup: a phone-friendly web app, served from my Proxmox server on the LAN, that lets me import a model I found on Printables (or anywhere), choose presets, slice server-side with the *same* OrcaSlicer engine and profiles I use on the desktop, and start the print on my Klipper printer — no desktop involved.
 
 ### Goals
 
@@ -49,7 +49,7 @@ Bambu Handy proves the better workflow: browse a model on your phone, tap print,
 - Device: iPhone (Safari, home-screen PWA).
 - Environment: home LAN only.
 - Comfort level: can run Docker Compose, install a root CA profile on iOS, edit Klipper config.
-- Pain tolerance: accepts occasional breakage of the Printables integration in exchange for a seamless in-app experience.
+- Pain tolerance: fine with downloading in Safari and handing the file to the app, as long as that hand-off takes one or two taps.
 
 ---
 
@@ -63,11 +63,11 @@ Bambu Handy proves the better workflow: browse a model on your phone, tap print,
 | Q4 | Phone controls | Moderate: quality/filament presets + supports, brim, infill %; show estimates |
 | Q5 | Client | PWA (iOS home-screen app); no native app |
 | Q6 | HTTPS | Local CA (mkcert / step-ca), root installed on iPhone |
-| Q7 | Getting models in | The app itself hosts the model site (in-app browsing) |
+| Q7 | Getting models in | ~~The app itself hosts the model site~~ → **Revised (v1.1):** download in Safari, then upload / share into the app (see Q11) |
 | Q8 | 3MF handling | Keep plate layout / object placement; replace printer + filament (+ process) settings with mine |
 | Q9 | Deployment | Docker Compose in an existing Docker host on Proxmox |
 | Q10 | Monitoring | Basic status (progress, ETA, temps, layer) + push notifications |
-| Q11 | In-app browsing | Full proxied website embedded in the app (fragility accepted) |
+| Q11 | In-app browsing | ~~Full proxied website embedded in the app~~ → **Revised (v1.1):** not feasible. The HS-04 spike found every Printables page behind a Cloudflare challenge, and file downloads need a Turnstile token only a person on printables.com can produce. Working around that would mean evading bot protection, which is out of bounds. Replaced by upload + iOS Share Sheet + paste-link metadata. |
 | Q12 | Sites | Printables only for MVP; others in later phases |
 | Q13 | Printer busy | Block — reject new jobs while printing |
 | Q14 | Pre-print checks | Mandatory checklist (bed clear, filament, build plate) |
@@ -89,7 +89,7 @@ Bambu Handy proves the better workflow: browse a model on your phone, tap print,
 ┌──────────────────────── Docker host on Proxmox ─────────────────────────┐
 │  caddy            TLS termination (local CA cert), static PWA, routing  │
 │  api              REST + WebSocket for the PWA; orchestration;          │
-│                   Moonraker client; Web Push sender; Printables proxy   │
+│                   Moonraker client; Web Push sender; uploads          │
 │  slicer           Pinned OrcaSlicer CLI (headless), job worker          │
 │  volumes          /data/profiles  /data/jobs (temp)  /data/app.db       │
 └──────────────┬──────────────────────────────────────────┬───────────────┘
@@ -102,8 +102,8 @@ Bambu Handy proves the better workflow: browse a model on your phone, tap print,
 
 | Component | Responsibility |
 |---|---|
-| **PWA (frontend)** | Mobile UI; service worker (installability, offline shell, push); embedded Printables browser; job flow; 3D viewer (three.js); status screen |
-| **API (backend)** | Job orchestration; 3MF/STL ingest; profile store; Moonraker integration (upload, start, status subscription, history, Spoolman); Web Push (VAPID); Printables reverse proxy + download interception |
+| **PWA (frontend)** | Mobile UI; service worker (installability, offline shell, push); Import tab (upload, paste-link card); job flow; 3D viewer (three.js); status screen |
+| **API (backend)** | Job orchestration; 3MF/STL ingest; profile store; Moonraker integration (upload, start, status subscription, history, Spoolman); Web Push (VAPID); model upload endpoint; Printables metadata lookup (paste-link) |
 | **Slicer worker** | Runs the pinned OrcaSlicer CLI against resolved profile JSON; produces G-code with embedded thumbnails + metadata; one job at a time |
 | **Caddy** | Serves `https://print.lan` with a cert issued by the local CA; routes `/api`, `/browse`, static assets |
 | **Moonraker** (existing) | Source of truth for printer state, G-code files, job history, Spoolman spool data |
@@ -133,16 +133,15 @@ Priority: **P0** = MVP must-have, **P1** = MVP should-have, **P2** = later phase
 ### F1. Installable PWA over local HTTPS — P0
 - Served at a stable LAN hostname (e.g. `https://print.lan`) with a certificate from the local CA.
 - Web app manifest + service worker: "Add to Home Screen", standalone display, app icon, offline shell showing "Server unreachable" instead of a Safari error.
-- Bottom tab bar: **Browse · Printer · History · Settings**.
+- Bottom tab bar: **Import · Printer · History · Settings**.
 
-### F2. Embedded Printables browser — P0
-- The Browse tab renders Printables through the API's reverse proxy (`/browse/printables/...`), inside the app.
-- The proxy:
-  - Fetches pages server-side, strips framing-blocking headers (`X-Frame-Options`, `frame-ancestors` CSP), and rewrites absolute URLs to stay under the proxy path.
-  - Injects a small script that intercepts model file **Download** actions (single file and "download all") and hands the model ID + file IDs to the app instead of saving to disk.
-- On intercept, the app opens the **New Print Job** sheet and the server downloads the file(s) from Printables.
-- Fragility is accepted: rewrite rules are isolated in one module so breakage is fixed in one place.
-- **Fallback (P1):** a "Paste link" field accepting a Printables model URL — always works when the proxy doesn't.
+### F2. Model import — P0 (upload), P1 (Share Sheet)
+Revised in v1.1 after the HS-04 spike (`spikes/printables-proxy/FINDINGS.md`): Printables can't be proxied or downloaded from server-side without evading bot protection, so models enter the app from the phone.
+- **Upload (P0):** the Import tab has an **Upload model** button that opens the iOS file picker (Files, including Safari's Downloads folder). STL, 3MF, OBJ and ZIP are accepted, and several files can be picked at once. Upload progress is shown, and the **New Print Job** sheet opens when it finishes.
+- **Find on Printables (P0):** a button that opens printables.com in Safari, where the user browses, signs in if they want, and downloads normally.
+- **Paste-link metadata (P0, best effort):** pasting a Printables model URL shows a card with name, author, licence, preview image and file list, using Printables' public metadata API server-side. It never downloads files, and if the lookup is blocked the card degrades to "Open in Safari". The card reminds the user which file to download.
+- **Share to HeadlessSlicer (P1):** an iOS Shortcut shown in the Share Sheet that sends a downloaded model file to the server's upload endpoint and opens the app on the new job. (iOS home-screen PWAs can't register as share targets.)
+- **Upload endpoint:** `POST /api/uploads` (multipart). Type and size checks, files stored in the job directory. LAN-only and unauthenticated like the rest of the API (Q16).
 
 ### F3. Model ingest — P0
 - Supported inputs: STL, 3MF (including Bambu/Orca project 3MF), OBJ; ZIP archives containing these. STEP: P2 (depends on CLI support).
@@ -229,7 +228,7 @@ Per Q15 (no own history DB):
 - Profile bundle import (F4); default quality preset; default overrides.
 - Spoolman filament ↔ Orca filament mapping (F8).
 - Notifications: enable on this device, per-event toggles, "Send test notification".
-- Diagnostics: pinned Orca version, last slice log, proxy health check for Printables.
+- Diagnostics: pinned Orca version, last slice log, Printables metadata lookup health.
 
 ---
 
@@ -242,19 +241,20 @@ Per Q15 (no own history DB):
 4. Open `https://print.lan` in Safari → Share → **Add to Home Screen** → open from home screen.
 5. Settings → test Moonraker connection → import OrcaSlicer bundle → pick default quality → map current Spoolman filaments → enable notifications → send test.
 
-### UF2. Browse Printables → print (happy path)
-1. Open app → **Browse** (Printables loads inside the app).
-2. Search / navigate to a model → tap **Download** on a file (or download all).
-3. App intercepts → **New Print Job** sheet opens; server fetches file(s) (progress shown).
-4. Review files / plate selection; filament pre-filled from active spool; choose quality; adjust supports/brim/infill.
+### UF2. Find on Printables → print (happy path)
+1. Open app → **Import** → **Find on Printables** (opens Safari), or start in Safari directly.
+2. Find a model → tap **Download** on a file (Printables runs its normal checks for a person in Safari) → file lands in Downloads.
+3. Back in the app → **Upload model** → pick the file from Files → Downloads (P1: or Share → **Send to HeadlessSlicer** straight from Safari's download).
+4. **New Print Job** sheet opens. Review files / plate selection; filament pre-filled from active spool; choose quality; adjust supports/brim/infill.
 5. Tap **Slice** → progress → **Result**: thumbnail, 3D viewer, "2h 14m · 41 g", no warnings, spool has enough filament.
 6. Tap **Print** → printer idle ✓ → checklist (bed clear ✓, PLA Galaxy Black ✓, Textured PEI ✓) → **Start**.
 7. Printer tab shows progress. Phone locked.
 8. Push: "✅ Benchy done — 2h 11m". Tap → status screen shows Complete.
 
-### UF3. Paste-link fallback
-1. Proxy fails (Cloudflare challenge / site changed) → Browse shows an error banner with **Paste link instead**.
-2. User copies the model URL in Safari → app → paste → server resolves files → continues at UF2 step 4.
+### UF3. Paste a link first
+1. User copies a Printables model URL (e.g. a link a friend sent) → app → **Import** → paste.
+2. Card shows name, author, licence, preview and files → **Open in Safari** → download the wanted file → continue at UF2 step 3.
+3. If the metadata lookup is blocked, the card just offers **Open in Safari**.
 
 ### UF4. Printer busy
 1. User reaches **Print** while a job is running.
@@ -291,8 +291,9 @@ Per Q15 (no own history DB):
 ### Model ingest
 | Case | Behavior |
 |---|---|
-| Printables proxy blocked / layout changed | Error banner + paste-link fallback; Diagnostics shows proxy health |
-| Download requires Printables login | Show "This model requires sign-in" + paste-link guidance; login support is an open question |
+| Paste-link metadata lookup blocked or API changed | Card degrades to "Open in Safari"; Diagnostics shows lookup health |
+| Upload interrupted (app backgrounded, Wi-Fi drop) | Show failure with Retry; partial uploads discarded server-side |
+| Uploaded file is not a model (e.g. PDF, image) | Rejected with the list of supported types |
 | Unsupported file type (e.g. STEP, SCAD, F3D) | List file as unsupported; allow selecting others |
 | Huge file (> 200 MB) / huge triangle count | Size limit configurable; warn; viewer falls back to decimated mesh |
 | ZIP with nested folders / non-model files | Extract, list only model files |
@@ -334,13 +335,13 @@ Per Q15 (no own history DB):
 
 | Area | Requirement |
 |---|---|
-| **Network** | LAN-only listener; no inbound ports from the internet. Outbound HTTPS needed only for Printables. |
+| **Network** | LAN-only listener; no inbound ports from the internet. Outbound HTTPS needed only for the optional Printables metadata lookup. |
 | **Security** | No authentication by decision (Q16). **Accepted risk:** anyone on the LAN can start a print. Mitigations: bind only to LAN interface; Moonraker `trusted_clients` should include the Docker host; the mandatory checklist is the physical-safety gate. |
 | **Performance** | App shell interactive < 2 s on LAN. Status updates < 1 s latency. Typical single-part slice < 60 s on 4 vCPU. |
 | **Resources** | Target allocation ~4 vCPU, 4–8 GB RAM, ~10 GB disk (image + temp jobs). |
 | **Reliability** | Backend survives restarts without losing push subscriptions or settings; temp jobs cleaned after 24 h. |
 | **Fidelity** | Slicer version pinned; same version as desktop; profiles resolved against that version's vendor profiles. |
-| **Maintainability** | Printables proxy rules isolated in one module with a health check; Moonraker client behind an interface (enables multi-printer later without rewrite). |
+| **Maintainability** | Printables metadata lookup isolated in one module with a health check; Moonraker client behind an interface (enables multi-printer later without rewrite). |
 | **Observability** | Structured logs per job; last N slice logs viewable in Settings → Diagnostics. |
 | **Compatibility** | iOS 16.4+ Safari (Web Push in home-screen apps); desktop browsers work as a bonus. |
 
@@ -363,19 +364,20 @@ Per Q15 (no own history DB):
 
 ### Phase 0 — Technical spikes (de-risk before building UI)
 1. **Headless Orca CLI in Docker:** slice an STL and a Bambu 3MF with imported, inheritance-resolved profiles; confirm plate layout is preserved and settings are replaced; confirm thumbnails + metadata in output; measure slice times.
-2. **Printables proxy:** render inside an iframe via reverse proxy; intercept download; confirm whether downloads need login; check for Cloudflare challenges from server-side requests.
+2. **Printables proxy:** render inside an iframe via reverse proxy; intercept download; confirm whether downloads need login; check for Cloudflare challenges from server-side requests. **Done — not feasible; see F2 v1.1 and `spikes/printables-proxy/FINDINGS.md`.**
 3. **iOS PWA push over local CA:** install, subscribe, receive a push with the app closed.
 
 ### Phase 1 — MVP (P0)
-F1–F13 P0 scope: PWA + local HTTPS, embedded Printables, ingest, profile import, job setup, slicing, result preview with 3D viewer, Spoolman, safety-gated start, status, push, history/re-print, settings.
+F1–F13 P0 scope: PWA + local HTTPS, model upload + paste-link metadata, ingest, profile import, job setup, slicing, result preview with 3D viewer, Spoolman, safety-gated start, status, push, history/re-print, settings.
 
 ### Phase 1.1 — Polish (P1)
-Paste-link fallback, "Slice ready" push, Recent slices (print later without re-slicing), set active spool from the app, offline/Klipper-down notifications.
+Share Sheet shortcut ("Send to HeadlessSlicer"), "Slice ready" push, Recent slices (print later without re-slicing), set active spool from the app, offline/Klipper-down notifications.
 
 ### Phase 2 — Later
 - Auto-sync profiles from desktop (Q3-B).
 - G-code layer preview (supports visible).
-- More sources: MakerWorld (with login handling), Thingiverse, Cults3D.
+- More sources through official APIs (e.g. Thingiverse, MyMiniFactory), browsable inside the app.
+- Safari Web Extension that adds "Send to HeadlessSlicer" on model pages.
 - Basic print controls (pause/resume/cancel) and webcam view.
 - Auto-orient, scale, simple plate edits.
 - Orca version-mismatch warning on bundle import; reference "slice test" on upgrade.
@@ -387,8 +389,8 @@ Paste-link fallback, "Slice ready" push, Recent slices (print later without re-s
 
 | # | Item | Type | Notes |
 |---|---|---|---|
-| R1 | Printables proxy fragility / Cloudflare blocking server-side fetches | Risk (accepted) | Mitigated by paste-link fallback and health check; may need a real browser engine (headless Chromium) for fetches if plain HTTP is challenged |
-| R2 | Printables download may require login | Open | Decide in Phase 0: anonymous only vs. stored session token |
+| R1 | Printables proxy fragility / Cloudflare blocking server-side fetches | **Closed (HS-04)** | Confirmed blocked. Headless browsers or other ways around the bot protection are rejected; replaced by upload + Share Sheet (F2 v1.1) |
+| R2 | Printables download may require login | **Closed (HS-04)** | The gate is Cloudflare Turnstile, not login. Server never downloads; anonymous metadata only, no stored session tokens |
 | R3 | OrcaSlicer CLI completeness/stability in headless Linux | Risk | Phase 0 spike; CLI flags and 3MF behavior vary across versions |
 | R4 | Profile inheritance resolution across Orca versions | Risk | Pinning helps; re-import after every upgrade |
 | R5 | No auth on a device that heats to 250 °C | Accepted risk | Checklist gate + LAN-only; revisit if guests/IoT devices are on the same network |
