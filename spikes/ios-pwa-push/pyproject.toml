@@ -1,0 +1,23 @@
+[project]
+name = "ios-pwa-push-spike"
+version = "0.1.0"
+description = "HS-05 spike: Web Push to an iOS home-screen PWA over a local CA"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168.1",
+    "pywebpush>=2.5.0",
+    "uvicorn[standard]>=0.57.0",
+]
+
+[dependency-groups]
+dev = [
+    "playwright>=1.66.0",
+    "pytest>=9.2.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -1,0 +1,25 @@
+# Everything below is secret or machine-local. Never commit it.
+
+# Local CA (mkcert CAROOT): rootCA.pem + rootCA-key.pem
+pki/
+
+# Server certificate/key and the CA copies made for AirDrop
+certs/
+
+# VAPID private key, push subscriptions, delivery receipts
+data/
+
+# Belt and braces: no key or cert material anywhere in this folder
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+
+# Local Python env / caches
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Verification artefacts (screenshots, temp browser profiles)
+.verify/

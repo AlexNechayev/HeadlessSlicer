@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>HS Push</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#1f2937">
+  <!-- iOS home-screen app: icon, title, full-screen standalone -->
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="HS Push">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    :root { color-scheme: dark; --bg:#1f2937; --card:#111827; --fg:#f3f4f6; --muted:#9ca3af; --ok:#22c55e; --bad:#ef4444; --accent:#f97316; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: max(16px, env(safe-area-inset-top)) 16px 32px; background: var(--bg); color: var(--fg);
+           font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    h1 { font-size: 22px; margin: 8px 0 4px; }
+    p.sub { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+    .card { background: var(--card); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
+    dt { color: var(--muted); } dd { margin: 0; word-break: break-all; }
+    .ok { color: var(--ok); } .bad { color: var(--bad); }
+    button { display: block; width: 100%; margin: 8px 0; padding: 14px; border: 0; border-radius: 10px;
+             font-size: 17px; font-weight: 600; background: var(--accent); color: #111; }
+    button.secondary { background: #374151; color: var(--fg); }
+    button:disabled { opacity: .4; }
+    #hint { display: none; border: 1px solid var(--accent); }
+    #log { font: 12px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: var(--muted); max-height: 40vh; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>HS-05 push spike</h1>
+  <p class="sub">Web Push to a home-screen PWA over a local CA.</p>
+
+  <div class="card" id="hint"></div>
+
+  <div class="card">
+    <dl>
+      <dt>Secure context</dt><dd id="s-secure">…</dd>
+      <dt>Home-screen app</dt><dd id="s-standalone">…</dd>
+      <dt>Service worker</dt><dd id="s-sw">…</dd>
+      <dt>Push API</dt><dd id="s-push">…</dd>
+      <dt>Permission</dt><dd id="s-perm">…</dd>
+      <dt>Subscription</dt><dd id="s-sub">…</dd>
+      <dt>Server</dt><dd id="s-server">…</dd>
+    </dl>
+  </div>
+
+  <button id="btn-enable">Enable notifications</button>
+  <button id="btn-send" class="secondary">Send test now</button>
+  <button id="btn-send-delay" class="secondary">Send test in 10 s (then close the app)</button>
+  <button id="btn-disable" class="secondary">Disable notifications</button>
+
+  <div class="card">
+    <div class="sub" style="margin-bottom:6px">Delivery receipts (reported by the service worker)</div>
+    <div id="receipts" style="font-size:14px">none yet</div>
+  </div>
+
+  <div class="card"><div id="log"></div></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
