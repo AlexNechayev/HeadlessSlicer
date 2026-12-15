@@ -63,18 +63,18 @@ Profile import, slicer worker, overrides, slice job API.
 | [HS-19](https://github.com/AlexNechayev/HeadlessSlicer/issues/20) | Supports / brim / infill overrides | P0 | `feat/hs-19-process-overrides` | HS-16 |
 | [HS-20](https://github.com/AlexNechayev/HeadlessSlicer/issues/21) | Slice job API | P0 | `feat/hs-20-slice-job-api` | HS-18, HS-19 |
 
-## M4 · Model ingest & Printables
+## M4 · Model ingest & import
 
-File/3MF ingest, Printables downloader, proxy, interception, Browse tab.
+File/3MF ingest, upload endpoint, Printables metadata lookup, Import tab.
 
 | Task | Title | Pri | Branch | Depends on |
 |---|---|---|---|---|
 | [HS-21](https://github.com/AlexNechayev/HeadlessSlicer/issues/22) | Model file ingest | P0 | `feat/hs-21-file-ingest` | HS-10 |
 | [HS-22](https://github.com/AlexNechayev/HeadlessSlicer/issues/23) | 3MF plate handling | P0 | `feat/hs-22-3mf-plates` | HS-02, HS-21 |
-| [HS-23](https://github.com/AlexNechayev/HeadlessSlicer/issues/24) | Printables model downloader | P0 | `feat/hs-23-printables-downloader` | HS-04, HS-21 |
-| [HS-24](https://github.com/AlexNechayev/HeadlessSlicer/issues/25) | Printables reverse proxy | P0 | `feat/hs-24-printables-proxy` | HS-04, HS-10 |
-| [HS-25](https://github.com/AlexNechayev/HeadlessSlicer/issues/26) | Download interception | P0 | `feat/hs-25-printables-intercept` | HS-23, HS-24 |
-| [HS-26](https://github.com/AlexNechayev/HeadlessSlicer/issues/27) | Browse tab | P0 | `feat/hs-26-browse-tab` | HS-11, HS-24, HS-25 |
+| [HS-23](https://github.com/AlexNechayev/HeadlessSlicer/issues/24) | Model upload endpoint | P0 | `feat/hs-23-model-upload` | HS-21 |
+| [HS-24](https://github.com/AlexNechayev/HeadlessSlicer/issues/25) | Printables paste-link metadata lookup | P0 | `feat/hs-24-printables-lookup` | HS-10 |
+| ~~[HS-25](https://github.com/AlexNechayev/HeadlessSlicer/issues/26)~~ | ~~Download interception~~ — won't do | P0 | `feat/hs-25-printables-intercept` | HS-23, HS-24 |
+| [HS-26](https://github.com/AlexNechayev/HeadlessSlicer/issues/27) | Import tab | P0 | `feat/hs-26-import-tab` | HS-11, HS-23, HS-24 |
 
 ## M5 · Job flow UI
 
@@ -140,11 +140,13 @@ P1 features from PRD Phase 1.1.
 
 | Task | Title | Pri | Branch | Depends on |
 |---|---|---|---|---|
-| [HS-43](https://github.com/AlexNechayev/HeadlessSlicer/issues/44) | Paste-link fallback | P1 | `feat/hs-43-paste-link` | HS-23, HS-26 |
+| [HS-43](https://github.com/AlexNechayev/HeadlessSlicer/issues/44) | Share to HeadlessSlicer (iOS Shortcut) | P1 | `feat/hs-43-share-shortcut` | HS-23, HS-26 |
 | [HS-44](https://github.com/AlexNechayev/HeadlessSlicer/issues/45) | Recent slices (print later) | P1 | `feat/hs-44-recent-slices` | HS-20, HS-33 |
 | [HS-45](https://github.com/AlexNechayev/HeadlessSlicer/issues/46) | Slice-ready notification | P1 | `feat/hs-45-slice-ready-push` | HS-20, HS-36 |
 | [HS-46](https://github.com/AlexNechayev/HeadlessSlicer/issues/47) | Set active spool from the app | P1 | `feat/hs-46-set-active-spool` | HS-30 |
 | [HS-47](https://github.com/AlexNechayev/HeadlessSlicer/issues/48) | Printer offline notifications | P1 | `feat/hs-47-offline-notifications` | HS-36 |
+
+> **v1.1 change:** after the HS-04 spike, in-app Printables browsing was replaced by upload + Share Sheet + paste-link metadata (PRD F2). HS-23, HS-24, HS-26 and HS-43 were rewritten; HS-25 was dropped.
 
 ## Backlog (Phase 2, not yet broken down)
 
