@@ -29,6 +29,9 @@ All settings come from environment variables with the `HS_` prefix
 | `HS_MOONRAKER_API_KEY` | unset | Moonraker API key, only needed when Moonraker requires one (`[authorization]` without a trusted client range for this host). Sent as `X-Api-Key` on HTTP requests and the WebSocket handshake. Never logged. |
 | `HS_HOST` | `0.0.0.0` | Bind address for `python -m headlessslicer`. Use the LAN interface address to avoid listening elsewhere (PRD §8). |
 | `HS_PORT` | `8000` | Port for `python -m headlessslicer`. |
+| `HS_MAX_UPLOAD_MB` | `200` | Largest accepted uploaded file, per file (MiB). |
+| `HS_MAX_EXTRACT_MB` | `1024` | Most bytes a job's ZIP archives may extract to in total (MiB). Also caps the uncompressed size of one 3MF. |
+| `HS_MAX_FILES_PER_JOB` | `500` | Most files in one job: uploads plus extracted archive entries (junk not counted). |
 
 ## Layout
 
@@ -43,6 +46,13 @@ src/headlessslicer/
     __init__.py    Database: the SQLite connection (aiosqlite), ping()
     migrate.py     migration runner
     migrations/    NNNN_name.sql files
+  ingest/          model file ingest (library; see "Model ingest")
+    core.py        ingest(), check_upload_name(), load_result()
+    jobs.py        job directories: create_job(), get_job(), delete_job()
+    archive.py     safe ZIP extraction and limit checks
+    detect.py      content sniffing + metadata for STL / OBJ / 3MF
+    models.py      IngestResult, ModelFile, IngestLimits, IncomingFile
+    errors.py      IngestError hierarchy
   moonraker/       Moonraker client (not wired into the app yet; HS-13 does that)
     http.py        MoonrakerClient: typed REST calls
     websocket.py   MoonrakerWebSocket: JSON-RPC, reconnect + resubscribe, events
@@ -136,3 +146,60 @@ Migrations run automatically at startup. To change the schema, add the next numb
 - never edit a migration that has been merged; add a new one instead.
 
 The app refuses to start against a database whose schema is newer than the build knows.
+
+## Model ingest
+
+`headlessslicer.ingest` turns uploaded files into a job directory and a list of models the
+user can pick from (PRD F3). It is synchronous; call it from a worker thread in async code.
+
+```python
+from headlessslicer.ingest import IncomingFile, IngestLimits, check_upload_name, create_job, ingest
+
+check_upload_name(upload.filename)  # UnsupportedUploadError for PDFs, images, ...
+job = create_job(settings.data_dir)
+result = ingest(
+    job, [IncomingFile(upload.filename, upload.file)], IngestLimits.from_settings(settings)
+)
+for f in result.files:  # f.id, f.name, f.path, f.type, f.size,
+    ...  # f.supported, f.reason_code, f.reason,
+    # f.stl / f.obj / f.three_mf metadata
+```
+
+Job directory layout:
+
+```
+$HS_DATA_DIR/jobs/<job_id>/      job_id: 32 hex chars (uuid4); get_job() validates it
+  source/                        plain uploads, and ZIP contents under <zip stem>/
+  ingest.json                    the IngestResult (load_result(job))
+  incoming/                      transient, only while ingest() runs
+```
+
+`ModelFile.path` is relative to `source/`. `type` comes from the content (a `.zip` that is
+really a 3MF is a `3mf`), so use it rather than the extension.
+
+- Accepted: STL (binary and ASCII), OBJ, 3MF (plain and Bambu/Orca projects) and ZIPs of
+  these. Everything else is listed with `supported: false` and a `reason_code`:
+  `unsupported_type` (STEP, IGES, F3D, SCAD: "not supported yet"), `not_a_model` (PDF,
+  images, text), `corrupt`, `empty_model` (3MF without a model, STL with no triangles, OBJ
+  without faces), `nested_archive`, `encrypted`.
+- 3MF metadata: objects and instances on the build plate, plates (from
+  `Metadata/model_settings.config`, else the `Metadata/plate_N.png` thumbnails) with their
+  thumbnail member paths, `is_project` (`Metadata/project_settings.config` present) and the
+  writing application. XML is parsed with defusedxml.
+- ZIPs are extracted one level deep only: a ZIP inside a ZIP is listed as `nested_archive`
+  and not extracted. `__MACOSX`, hidden files (`.DS_Store`, `._*`), `Thumbs.db` and
+  `desktop.ini` are skipped and reported in `result.ignored`.
+
+Errors (all `IngestError`, with `.code` and `.filename`) abort the whole ingest; the job
+directory may hold partial output, so delete it with `delete_job(job)`:
+
+| Error | `code` | When |
+|---|---|---|
+| `FileTooLargeError` | `file_too_large` | an upload exceeds `HS_MAX_UPLOAD_MB` |
+| `ExtractTooLargeError` | `extract_too_large` | ZIPs extract to more than `HS_MAX_EXTRACT_MB` in total, or one 3MF is larger uncompressed |
+| `TooManyFilesError` | `too_many_files` | more than `HS_MAX_FILES_PER_JOB` files, or a ZIP with over 10x that many raw entries |
+| `CompressionRatioError` | `compression_ratio` | an entry over 1 MiB compresses better than 100:1 (zip bomb) |
+| `UnsafeArchiveError` | `unsafe_archive` | `..` or absolute paths (zip-slip), symlinks, duplicate entries |
+| `UnsupportedUploadError` | `unsupported_upload` | raised by `check_upload_name()` only |
+
+The first four subclass `LimitExceededError` (HTTP 413).
