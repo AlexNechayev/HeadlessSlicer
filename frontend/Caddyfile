@@ -1,63 +1,35 @@
 # HeadlessSlicer web server: serves the PWA from /srv and proxies /api/* to the API.
 #
-# Everything the site does lives in the (app) snippet; the site blocks only choose how
-# it is reached. Today that is plain HTTP on :80 inside the container (the host port is
-# HS_HTTP_PORT in .env). HS-09 adds HTTPS with the local CA by removing `auto_https off`,
-# adding a site block for the hostname with a `tls` line that imports the snippet, and
-# turning the :80 block into a redirect.
+# HTTPS (HS-09): the hostname below is served with the certificate that
+# scripts/gen-certs.sh issued from the private local CA; compose mounts it at /certs.
+# Plain HTTP on :80 only redirects to https (and answers /healthz for the container
+# healthcheck). For local development without certificates, docker-compose.dev.yml
+# swaps this file for Caddyfile.dev. See docs/setup/https.md.
+#
+# Env (set by docker-compose.yml):
+#   HS_HOSTNAME    site name, must match the certificate (default print.lan)
+#   HS_HTTPS_PORT  host port published for 443, used in the redirect (default 443)
 
 {
-	# Plain HTTP only until HS-09.
-	auto_https off
+	# The certificate comes from the local CA, not from Let's Encrypt. Caddy must not
+	# try to obtain one itself or to install its own root in a trust store.
+	auto_https disable_redirects
+	skip_install_trust
 }
 
-(app) {
-	# The API, including the /api/ws WebSocket (Caddy proxies the upgrade as is).
-	handle /api/* {
-		reverse_proxy api:8000
-	}
+import /etc/caddy/app.caddy
 
-	# The PWA. No SPA fallback: the app uses hash routes (#/printer), so every real
-	# path is a file and anything else is a 404.
-	handle {
-		root * /srv
-		encode zstd gzip
-
-		# Must always be revalidated, so a new deploy is picked up straight away:
-		# the service worker, the app shell that references the hashed assets, the
-		# manifest.
-		@revalidate path / /index.html /sw.js /manifest.webmanifest
-		header @revalidate Cache-Control "no-cache"
-
-		# Vite puts a content hash in every file name under /assets/. Only files that
-		# exist are cacheable: a 404 must not be cached for a year.
-		@hashed path /assets/*
-		header @hashed {
-			Cache-Control "public, max-age=31536000, immutable"
-			match {
-				status 2xx 304
-			}
-		}
-
-		# Icons and other public/ files keep their names across deploys.
-		@static not path / /index.html /sw.js /manifest.webmanifest /assets/*
-		header @static {
-			Cache-Control "public, max-age=86400"
-			match {
-				status 2xx 304
-			}
-		}
-
-		file_server
-	}
-
-	header {
-		X-Content-Type-Options nosniff
-		Referrer-Policy same-origin
-		-Server
-	}
+{$HS_HOSTNAME:print.lan} {
+	tls /certs/server.crt /certs/server.key
+	import app
 }
 
 :80 {
-	import app
+	# Healthcheck only; reachable from the container itself.
+	handle /healthz {
+		respond "ok" 200
+	}
+	handle {
+		redir https://{host}:{$HS_HTTPS_PORT:443}{uri} permanent
+	}
 }

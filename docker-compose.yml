@@ -1,10 +1,12 @@
 # HeadlessSlicer: the whole system on one Docker host.
 #
 #   cp .env.example .env    # optional: every setting has a default
+#   make certs              # once: local CA + server certificate (docs/setup/https.md)
 #   make up                 # docker compose up -d --wait  (builds images if missing)
+#   make dev-up             # plain HTTP on :8080 instead, no certificates needed
 #   make logs / make down / make images
 #
-# web    Caddy: the PWA plus /api/* (incl. the /api/ws WebSocket) proxied to api.
+# web    Caddy: HTTPS (local CA, `make certs` first) for the PWA plus /api/* (incl. the /api/ws WebSocket) proxied to api.
 #        The only service with a published port.
 # api    FastAPI backend.
 # slicer Pinned OrcaSlicer CLI. Until HS-18 it only self-tests (slices a cube) and idles.
@@ -25,15 +27,22 @@ services:
         condition: service_healthy
     # LAN-only by design (PRD §8): set HS_BIND_ADDRESS to the host's LAN IP to avoid
     # listening on every interface.
+    # 443 serves the app, 80 only redirects to it (docs/setup/https.md).
     ports:
-      - "${HS_BIND_ADDRESS:-0.0.0.0}:${HS_HTTP_PORT:-8080}:80"
+      - "${HS_BIND_ADDRESS:-0.0.0.0}:${HS_HTTP_PORT:-80}:80"
+      - "${HS_BIND_ADDRESS:-0.0.0.0}:${HS_HTTPS_PORT:-443}:443"
+    environment:
+      - HS_HOSTNAME=${HS_HOSTNAME:-print.lan}
+      - HS_HTTPS_PORT=${HS_HTTPS_PORT:-443}
     volumes:
+      # Server cert + key only (make certs); the CA key never enters a container.
+      - ${HS_CERTS_DIR:-./certs}/server:/certs:ro
       - caddy-data:/data
       - caddy-config:/config
     networks:
       - edge
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
       interval: 30s
       timeout: 5s
       start_period: 5s
@@ -85,7 +94,7 @@ services:
 volumes:
   # /data of api and slicer (unless HS_DATA_VOLUME is a host path).
   hs-data:
-  # Caddy's state (certificates from HS-09 on) and autosaved config.
+  # Caddy's state (state) and autosaved config.
   caddy-data:
   caddy-config:
 

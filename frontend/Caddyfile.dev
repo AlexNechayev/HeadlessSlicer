@@ -1,0 +1,16 @@
+# Plain-HTTP Caddyfile for local development without certificates. Used only through
+# docker-compose.dev.yml (make dev-up), which mounts it over /etc/caddy/Caddyfile.
+# Never expose this variant: the PWA needs HTTPS on a real device (docs/setup/https.md).
+
+{
+	auto_https off
+}
+
+import /etc/caddy/app.caddy
+
+:80 {
+	handle /healthz {
+		respond "ok" 200
+	}
+	import app
+}
