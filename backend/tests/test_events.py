@@ -73,6 +73,7 @@ def test_websocket_receives_published_events(app: FastAPI) -> None:
             hello = ws.receive_json()
             assert hello["type"] == "hello"
             assert hello["data"] == {"version": __version__}
+            assert ws.receive_json()["data"]["state"] == "offline"  # printer snapshot
 
             # The bus lives on the app's event loop, which the TestClient runs in a thread.
             client.portal.call(bus.publish, "printer.status", {"state": "printing"})
