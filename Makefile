@@ -51,3 +51,23 @@ test-frontend:
 	cd $(FRONTEND) && pnpm test
 
 check: lint test ## Lint + test both packages (what CI runs)
+
+# --- Docker Compose stack (docker-compose.yml; settings in .env, see .env.example) ---
+COMPOSE ?= docker compose
+
+.PHONY: up down logs images
+
+up: ## Start the stack in the background and wait until it is healthy
+	$(COMPOSE) up -d --wait
+
+down: ## Stop and remove the containers (volumes are kept)
+	$(COMPOSE) down
+
+logs: ## Follow the logs of all services
+	$(COMPOSE) logs -f --tail=100
+
+images: ## Build the api, web and slicer images and show their sizes
+	$(COMPOSE) build
+	@docker image ls --filter 'reference=headlessslicer/api' \
+		--filter 'reference=headlessslicer/web' --filter 'reference=headlessslicer/slicer' \
+		--format 'table {{.Repository}}:{{.Tag}}\t{{.Size}}\t{{.CreatedSince}}'

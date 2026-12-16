@@ -1,0 +1,21 @@
+#!/bin/sh
+# Placeholder for the slicer container until HS-18 adds the job worker: proves the
+# pinned OrcaSlicer works by slicing the reference cube on start, then idles until
+# stopped. The healthcheck (hs-slicer-healthcheck) reads the marker written here.
+set -eu
+
+state="${XDG_RUNTIME_DIR:-/tmp}/hs-slicer"
+mkdir -p "$state"
+rm -f "$state/selftest.ok"
+
+if hs-slicer-selftest "$state/selftest"; then
+  touch "$state/selftest.ok"
+else
+  echo "placeholder: self-test failed, container will report unhealthy" >&2
+fi
+
+echo "placeholder: no worker yet (HS-18); idling"
+# Exit promptly on `docker stop` (PID 1 gets no default signal handlers).
+trap 'exit 0' TERM INT
+sleep infinity &
+wait $!

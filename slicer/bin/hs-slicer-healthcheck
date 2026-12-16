@@ -1,0 +1,6 @@
+#!/bin/sh
+# Healthy when the start-up self-test sliced the cube and the binary still loads.
+set -eu
+state="${XDG_RUNTIME_DIR:-/tmp}/hs-slicer"
+test -f "$state/selftest.ok" || { echo "self-test has not passed" >&2; exit 1; }
+orca-slicer --help >/dev/null 2>&1 || { echo "orca-slicer --help failed" >&2; exit 1; }
