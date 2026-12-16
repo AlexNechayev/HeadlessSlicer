@@ -1,0 +1,15 @@
+# Local development without certificates: plain HTTP, no TLS. Used with the base file:
+#
+#   make dev-up      # = docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait
+#
+# web serves http://localhost:${HS_DEV_HTTP_PORT:-8080}. Browsers treat localhost as a
+# secure context, so the PWA works there; a phone needs the HTTPS setup instead.
+
+services:
+  web:
+    ports: !override
+      - "${HS_BIND_ADDRESS:-127.0.0.1}:${HS_DEV_HTTP_PORT:-8080}:80"
+    volumes: !override
+      - ./frontend/Caddyfile.dev:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config

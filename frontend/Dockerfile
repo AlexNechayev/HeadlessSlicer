@@ -27,10 +27,12 @@ RUN pnpm build
 
 # --- Stage 2: Caddy -------------------------------------------------------------------
 FROM caddy:2.11-alpine
-COPY Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile Caddyfile.dev app.caddy /etc/caddy/
 COPY --from=build /app/dist /srv
-# Fail the build, not the container start, on a Caddyfile error.
-RUN caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-EXPOSE 80
+# Fail the build, not the container start, on a Caddyfile error. `adapt` only parses:
+# `validate` would also load the certificate, which exists only at run time (/certs).
+RUN caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null \
+ && caddy adapt --config /etc/caddy/Caddyfile.dev --adapter caddyfile >/dev/null
+EXPOSE 80 443
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD ["wget", "-q", "--spider", "http://127.0.0.1/"]
+  CMD ["wget", "-q", "--spider", "http://127.0.0.1/healthz"]

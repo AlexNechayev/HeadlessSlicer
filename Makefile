@@ -55,10 +55,21 @@ check: lint test ## Lint + test both packages (what CI runs)
 # --- Docker Compose stack (docker-compose.yml; settings in .env, see .env.example) ---
 COMPOSE ?= docker compose
 
-.PHONY: up down logs images
+.PHONY: certs up dev-up down logs images
 
-up: ## Start the stack in the background and wait until it is healthy
+HS_CERTS_DIR ?= certs
+
+certs: ## Create the local CA and the HTTPS certificate (CERT_ARGS="--host print.lan --ip 192.168.1.20")
+	scripts/gen-certs.sh $(CERT_ARGS)
+
+up: ## Start the stack with HTTPS and wait until it is healthy (needs `make certs`)
+	@test -f $(HS_CERTS_DIR)/server/server.crt && test -f $(HS_CERTS_DIR)/server/server.key || { \
+		echo "No HTTPS certificate in $(HS_CERTS_DIR)/server. Run 'make certs' first (docs/setup/https.md)," >&2; \
+		echo "or use 'make dev-up' for plain HTTP without certificates." >&2; exit 1; }
 	$(COMPOSE) up -d --wait
+
+dev-up: ## Start the stack on plain HTTP (localhost:8080), no certificates needed
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up -d --wait
 
 down: ## Stop and remove the containers (volumes are kept)
 	$(COMPOSE) down

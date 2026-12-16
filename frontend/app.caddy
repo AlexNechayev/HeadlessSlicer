@@ -1,0 +1,50 @@
+# The site itself, shared by Caddyfile (HTTPS) and Caddyfile.dev (plain HTTP).
+# Everything the site does lives in the (app) snippet; the site blocks only choose how
+# it is reached.
+
+(app) {
+	# The API, including the /api/ws WebSocket (Caddy proxies the upgrade as is).
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# The PWA. No SPA fallback: the app uses hash routes (#/printer), so every real
+	# path is a file and anything else is a 404.
+	handle {
+		root * /srv
+		encode zstd gzip
+
+		# Must always be revalidated, so a new deploy is picked up straight away:
+		# the service worker, the app shell that references the hashed assets, the
+		# manifest.
+		@revalidate path / /index.html /sw.js /manifest.webmanifest
+		header @revalidate Cache-Control "no-cache"
+
+		# Vite puts a content hash in every file name under /assets/. Only files that
+		# exist are cacheable: a 404 must not be cached for a year.
+		@hashed path /assets/*
+		header @hashed {
+			Cache-Control "public, max-age=31536000, immutable"
+			match {
+				status 2xx 304
+			}
+		}
+
+		# Icons and other public/ files keep their names across deploys.
+		@static not path / /index.html /sw.js /manifest.webmanifest /assets/*
+		header @static {
+			Cache-Control "public, max-age=86400"
+			match {
+				status 2xx 304
+			}
+		}
+
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+}
