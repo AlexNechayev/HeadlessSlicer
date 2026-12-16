@@ -9,7 +9,7 @@ FRONTEND := frontend
 .PHONY: help install install-backend install-frontend \
         lint lint-backend lint-frontend \
         format format-backend format-frontend \
-        test test-backend test-frontend check
+        test test-backend test-slicer test-frontend check
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -42,10 +42,13 @@ format-backend:
 format-frontend:
 	cd $(FRONTEND) && pnpm format
 
-test: test-backend test-frontend ## Run both test suites
+test: test-backend test-slicer test-frontend ## Run both test suites
 
 test-backend:
 	cd $(BACKEND) && uv run --locked pytest
+
+test-slicer: ## Slicer worker unit tests (fake orca-slicer; no Docker)
+	cd $(BACKEND) && uv run --locked pytest ../slicer/tests
 
 test-frontend:
 	cd $(FRONTEND) && pnpm test
