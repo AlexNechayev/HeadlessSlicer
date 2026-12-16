@@ -6,7 +6,7 @@ Every setting is documented in ``backend/README.md``; keep the two in sync.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AnyHttpUrl, field_validator
+from pydantic import AnyHttpUrl, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -25,6 +25,9 @@ class Settings(BaseSettings):
 
     moonraker_url: AnyHttpUrl | None = None
     """Base URL of the printer's Moonraker API, e.g. ``http://printer.lan:7125``."""
+
+    moonraker_api_key: SecretStr | None = None
+    """Optional Moonraker API key, sent as ``X-Api-Key`` (HTTP and WebSocket handshake)."""
 
     host: str = "0.0.0.0"
     """Interface the server binds to when started with ``python -m headlessslicer``."""

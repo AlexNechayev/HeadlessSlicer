@@ -26,6 +26,7 @@ All settings come from environment variables with the `HS_` prefix
 | `HS_DATA_DIR` | `/data` | Root of persistent state. The SQLite database is `$HS_DATA_DIR/app.db`. Created at startup if missing. Point it somewhere writable for local dev (e.g. `./data`, which git ignores). |
 | `HS_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` (case-insensitive). |
 | `HS_MOONRAKER_URL` | unset | Moonraker base URL, e.g. `http://printer.lan:7125`. Optional for now; used by the printer integration. |
+| `HS_MOONRAKER_API_KEY` | unset | Moonraker API key, only needed when Moonraker requires one (`[authorization]` without a trusted client range for this host). Sent as `X-Api-Key` on HTTP requests and the WebSocket handshake. Never logged. |
 | `HS_HOST` | `0.0.0.0` | Bind address for `python -m headlessslicer`. Use the LAN interface address to avoid listening elsewhere (PRD §8). |
 | `HS_PORT` | `8000` | Port for `python -m headlessslicer`. |
 
@@ -42,6 +43,12 @@ src/headlessslicer/
     __init__.py    Database: the SQLite connection (aiosqlite), ping()
     migrate.py     migration runner
     migrations/    NNNN_name.sql files
+  moonraker/       Moonraker client (not wired into the app yet; HS-13 does that)
+    http.py        MoonrakerClient: typed REST calls
+    websocket.py   MoonrakerWebSocket: JSON-RPC, reconnect + resubscribe, events
+    state.py       PrinterStateTracker, PrinterStatus, derived PrinterState
+    models.py      pydantic response models
+    errors.py      MoonrakerError hierarchy
   api/
     __init__.py    api_router (everything under /api)
     deps.py        SettingsDep, DatabaseDep, EventBusDep
@@ -89,6 +96,34 @@ bus.publish("printer.status", status_model)  # or a pydantic model
 Use dotted `area.name` types. `publish` never blocks; a client that falls behind loses its
 oldest queued events (100 per client). Call it from the event loop; from a thread use
 `loop.call_soon_threadsafe(bus.publish, ...)`.
+
+## Moonraker client
+
+`headlessslicer.moonraker` is the only code that talks to the printer.
+
+```python
+from headlessslicer.moonraker import (
+    PrinterStateTracker,
+    client_from_settings,
+    websocket_from_settings,
+)
+
+async with client_from_settings(settings) as moonraker:  # HTTP
+    await moonraker.upload_file(name, gcode, path="headlessslicer")
+    await moonraker.start_print(f"headlessslicer/{name}")  # separate call (F9)
+
+ws = websocket_from_settings(settings)  # subscribes to DEFAULT_SUBSCRIPTION
+tracker = PrinterStateTracker()
+ws.add_listener(tracker.handle)  # or: async with ws.events() as events: ...
+await ws.start()  # connects in the background, reconnects forever
+tracker.status  # PrinterStatus: state, message, temps, progress
+await ws.close()
+```
+
+Errors: `MoonrakerUnreachableError` (incl. `MoonrakerTimeoutError`) when there is no
+answer, `MoonrakerAPIError` with Moonraker's `message` when it answers with an error,
+`KlippyNotReadyError` when Klipper is not ready, `SpoolmanError` from the Spoolman proxy.
+The tests run against an in-process fake Moonraker (`tests/moonraker/fake_moonraker.py`).
 
 ## Database migrations
 
