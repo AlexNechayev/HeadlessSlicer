@@ -8,9 +8,8 @@
 # Linux AppImage is unpacked at build time with unsquashfs (no FUSE at runtime, works
 # cross-arch) and its binary runs without Xvfb. The build context is slicer/.
 #
-# Until HS-18 adds the job worker, the container runs a placeholder that slices the
-# reference cube on start and then idles; the healthcheck checks that self-test and that
-# the binary still loads.
+# The container runs the job worker (worker/hs_slicer_worker.py, HS-18): it self-tests on the
+# reference cube, then slices the jobs the api queues on the shared /data volume, one at a time.
 
 # --- Stage 1: download, verify and unpack on the build machine's own arch -------------
 # `--appimage-extract` fails with "Exec format error" when building linux/amd64 on an
@@ -73,8 +72,8 @@ LABEL org.opencontainers.image.title="HeadlessSlicer slicer" \
 
 # Libraries the AppImage links (DT_NEEDED) but does not bundle: GTK3, WebKitGTK 4.1,
 # GStreamer, libsoup3, GL/GLU/EGL, X11/Wayland. The CLI never opens a window, but the
-# binary does not load without them. python3-minimal is for worker-side tooling (HS-18,
-# e.g. the G-code thumbnail step from the spike).
+# binary does not load without them. python3-minimal plus libpython3.12-stdlib (json,
+# subprocess, ...) run the standard-library-only worker.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       libgtk-3-0t64 libwebkit2gtk-4.1-0 libsoup-3.0-0 libsecret-1-0 \
@@ -82,7 +81,7 @@ RUN apt-get update \
       libopengl0 libgl1 libglu1-mesa libegl1 libglx0 \
       libwayland-client0 libwayland-egl1 libwayland-server0 \
       libx11-6 libxext6 libsm6 libice6 libxkbcommon0 libdbus-1-3 \
-      python3-minimal \
+      python3-minimal libpython3.12-stdlib \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=fetch /opt/orca /opt/orca
@@ -90,6 +89,7 @@ RUN printf '#!/bin/sh\nexec /opt/orca/AppRun "$@"\n' > /usr/local/bin/orca-slice
  && chmod +x /usr/local/bin/orca-slicer
 
 COPY bin/ /usr/local/bin/
+COPY worker/ /opt/headlessslicer/worker/
 COPY selftest/ /opt/headlessslicer/selftest/
 
 # Non-root, with the same UID/GID as the API image so both can share the /data volume.
@@ -112,4 +112,4 @@ RUN HOME=/tmp/build-home hs-slicer-selftest /tmp/build-selftest \
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
   CMD ["hs-slicer-healthcheck"]
-CMD ["hs-slicer-placeholder"]
+CMD ["hs-slicer-worker"]

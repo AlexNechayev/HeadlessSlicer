@@ -1,0 +1,12 @@
+#!/bin/sh
+# Slicer container entry point: self-test the pinned Orca on the reference cube, then run
+# the job worker (hs_slicer_worker) until stopped. See slicer/README.md.
+set -eu
+
+mkdir -p "${XDG_RUNTIME_DIR:-/tmp/xdg-slicer}"
+if ! hs-slicer-selftest "${XDG_RUNTIME_DIR:-/tmp}/hs-slicer/selftest"; then
+  echo "worker: self-test failed; starting anyway, jobs will report the failure" >&2
+fi
+
+# exec: python is PID 1 and handles SIGTERM itself (`docker stop` is prompt).
+PYTHONPATH=/opt/headlessslicer/worker exec python3 -m hs_slicer_worker

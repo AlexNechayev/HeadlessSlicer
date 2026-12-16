@@ -7,7 +7,8 @@
 # web    Caddy: the PWA plus /api/* (incl. the /api/ws WebSocket) proxied to api.
 #        The only service with a published port.
 # api    FastAPI backend.
-# slicer Pinned OrcaSlicer CLI. Until HS-18 it only self-tests (slices a cube) and idles.
+# slicer Pinned OrcaSlicer CLI plus the job worker (HS-18): slices the jobs the api queues
+#        as files under /data/jobs, one at a time.
 #
 # api and slicer share the data volume at /data (profiles, jobs, app.db; PRD §4) and
 # run as the same UID (10001). slicer sits on an internal network only: no internet.
@@ -69,6 +70,9 @@ services:
         ORCA_SHA256: ${HS_ORCA_SHA256:-}
     image: headlessslicer/slicer:orca-${HS_ORCA_VERSION:-2.4.2}
     restart: unless-stopped
+    environment:
+      # Per-slice timeout in seconds (default 10 min); the process is killed after it.
+      - HS_SLICE_TIMEOUT_S=${HS_SLICE_TIMEOUT_S:-600}
     volumes:
       - ${HS_DATA_VOLUME:-hs-data}:/data
     networks:
