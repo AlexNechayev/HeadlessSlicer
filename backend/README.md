@@ -89,6 +89,23 @@ src/headlessslicer/
 - `GET /api/printables/health`: `{"status": "ok|blocked|error", "checked_at", "model_id",
   "code", "message"}`, always HTTP 200. Resolves a fixed public model (3D Benchy, 3161),
   using the same cache.
+- `POST /api/uploads`: multipart upload, one or more file parts (any field name; parts
+  without a filename are ignored). Returns the ingest result `{"job_id", "files": [ModelFile],
+  "ignored": [...]}` (see "Model ingest"). Parts are streamed to disk in chunks, so memory use is
+  flat. Errors are `{"code", "message", "filename"?}`: `invalid_request` (400, not multipart, no
+  files, malformed body), `unsupported_upload` (415, PDF/image/other non-model name),
+  `file_too_large`, `extract_too_large`, `too_many_files`, `compression_ratio` (all 413) and
+  `unsafe_archive` (422). A failed, aborted or disconnected upload leaves no job directory.
+- `GET /api/jobs/{job_id}`: the stored ingest result. `404 {"code": "job_not_found"}` for an
+  unknown or malformed id (ids must be 32 hex chars, so no path traversal).
+- `DELETE /api/jobs/{job_id}`: removes the job directory; 204, or the same 404.
+
+**Security (uploads).** The API is LAN-only and unauthenticated, like the rest of it; do not
+expose it to the internet. Limits: `HS_MAX_UPLOAD_MB` per file (enforced while streaming),
+`HS_MAX_FILES_PER_JOB` files, `HS_MAX_EXTRACT_MB` extracted per job, a zip-bomb ratio check, only
+STL/3MF/OBJ/ZIP (plus listed-but-unsupported CAD) names accepted, file names reduced to a base
+name, archive entries confined to the job directory. HS-43 will add a shared-token header
+for the iOS Shortcut upload route.
 
 Every HTTP response carries an `X-Request-ID` header (taken from the request when it sends
 one, otherwise generated). Log lines written while handling the request include it.
