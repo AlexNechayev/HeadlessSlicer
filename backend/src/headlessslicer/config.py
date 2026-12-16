@@ -6,7 +6,7 @@ Every setting is documented in ``backend/README.md``; keep the two in sync.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AnyHttpUrl, SecretStr, field_validator
+from pydantic import AnyHttpUrl, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -34,6 +34,16 @@ class Settings(BaseSettings):
 
     port: int = 8000
     """Port the server listens on when started with ``python -m headlessslicer``."""
+
+    max_upload_mb: PositiveInt = 200
+    """Largest accepted uploaded file, in MiB (per file)."""
+
+    max_extract_mb: PositiveInt = 1024
+    """Most bytes a job's ZIP archives may extract to in total, in MiB. Also caps the
+    uncompressed size of a single 3MF."""
+
+    max_files_per_job: PositiveInt = 500
+    """Most files a job may hold: uploads plus extracted archive entries (junk excluded)."""
 
     @field_validator("log_level", mode="before")
     @classmethod
