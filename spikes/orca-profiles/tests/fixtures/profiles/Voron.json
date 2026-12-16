@@ -1,0 +1,35 @@
+{
+    "name": "Voron",
+    "version": "02.04.00.02",
+    "force_update": "0",
+    "description": "Voron configurations",
+    "machine_list": [
+        {
+            "name": "fdm_machine_common",
+            "sub_path": "machine/fdm_machine_common.json"
+        },
+        {
+            "name": "fdm_klipper_common",
+            "sub_path": "machine/fdm_klipper_common.json"
+        },
+        {
+            "name": "Voron 2.4 350 0.4 nozzle",
+            "sub_path": "machine/Voron 2.4 350 0.4 nozzle.json"
+        }
+    ],
+    "process_list": [
+        {
+            "name": "fdm_process_common",
+            "sub_path": "process/fdm_process_common.json"
+        },
+        {
+            "name": "fdm_process_voron_common",
+            "sub_path": "process/fdm_process_voron_common.json"
+        },
+        {
+            "name": "0.20mm Standard @Voron",
+            "sub_path": "process/0.20mm Standard @Voron.json"
+        }
+    ],
+    "filament_list": []
+}

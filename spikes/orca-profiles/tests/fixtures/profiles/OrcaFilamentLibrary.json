@@ -1,0 +1,30 @@
+{
+    "name": "OrcaFilamentLibrary",
+    "version": "02.04.00.03",
+    "force_update": "0",
+    "description": "Orca Filament Library",
+    "machine_list": [],
+    "process_list": [],
+    "filament_list": [
+        {
+            "name": "fdm_filament_common",
+            "sub_path": "filament/base/fdm_filament_common.json"
+        },
+        {
+            "name": "fdm_filament_pet",
+            "sub_path": "filament/base/fdm_filament_pet.json"
+        },
+        {
+            "name": "fdm_filament_pla",
+            "sub_path": "filament/base/fdm_filament_pla.json"
+        },
+        {
+            "name": "Generic PETG @System",
+            "sub_path": "filament/Generic PETG @System.json"
+        },
+        {
+            "name": "Generic PLA @System",
+            "sub_path": "filament/Generic PLA @System.json"
+        }
+    ]
+}
