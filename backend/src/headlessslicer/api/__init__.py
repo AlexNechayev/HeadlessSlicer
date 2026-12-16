@@ -2,10 +2,11 @@
 
 from fastapi import APIRouter
 
-from headlessslicer.api import health, ws
+from headlessslicer.api import health, printables, ws
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
 api_router.include_router(ws.router)
+api_router.include_router(printables.router)
 
 __all__ = ["api_router"]

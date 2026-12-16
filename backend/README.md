@@ -47,7 +47,9 @@ src/headlessslicer/
     deps.py        SettingsDep, DatabaseDep, EventBusDep
     middleware.py  request ids (X-Request-ID) + access log
     health.py      GET /api/health
+    printables.py  GET /api/printables/resolve, /api/printables/health
     ws.py          /api/ws
+  printables/      Printables metadata lookup; client.py is the only code that talks to Printables
 ```
 
 ## API
@@ -58,6 +60,18 @@ src/headlessslicer/
   `{"type": "printer.status", "ts": "2026-12-15T10:00:00Z", "data": {...}}`. The first
   message after connecting is `hello` (`data.version`). When the server shuts down it closes
   the socket with code 1001; reconnect with backoff.
+- `GET /api/printables/resolve?url=`: metadata for a pasted Printables model link (any locale,
+  query string or fragment) or bare model id: `{"id", "name", "url", "author": {"name",
+  "handle"} | null, "license": {"name", "abbreviation"} | null, "preview_url", "images": [...],
+  "files": [{"id", "name", "category": "model|gcode|sla|other", "type": "stl", "size_bytes",
+  "preview_url"}]}`. Image URLs point at `media.printables.com`; load them directly. Errors are
+  `{"code", "message"}`: `invalid_url` (400), `not_found` (404), `blocked` (503, Cloudflare
+  challenge/403/429) and `upstream_error` (502). Answers are cached for 10 minutes (errors for 1),
+  the timeout is 8 s. It uses Printables' undocumented GraphQL API anonymously: no cookies,
+  no tokens, honest User-Agent, and it never downloads model files (PRD F2, R1, R2).
+- `GET /api/printables/health`: `{"status": "ok|blocked|error", "checked_at", "model_id",
+  "code", "message"}`, always HTTP 200. Resolves a fixed public model (3D Benchy, 3161),
+  using the same cache.
 
 Every HTTP response carries an `X-Request-ID` header (taken from the request when it sends
 one, otherwise generated). Log lines written while handling the request include it.
