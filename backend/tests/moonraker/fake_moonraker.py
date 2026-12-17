@@ -45,6 +45,8 @@ class FakeMoonraker:
         # (METHOD, path) -> (status, body); overrides the built-in routes.
         self.responses: dict[tuple[str, str], tuple[int, Any]] = {}
         self.http_delay = 0.0
+        # path under the gcodes root -> bytes served by GET /server/files/gcodes/<path>
+        self.raw_files: dict[str, bytes] = {}
         self.requests: list[RecordedRequest] = []
         self.rpc_calls: list[dict[str, Any]] = []
         self.ws_headers: list[dict[str, str]] = []
@@ -108,6 +110,11 @@ class FakeMoonraker:
         if key in self.responses:
             status, body = self.responses[key]
             return JSONResponse(body, status_code=status)
+        if request.method == "GET" and request.url.path.startswith("/server/files/gcodes/"):
+            name = request.url.path.removeprefix("/server/files/gcodes/")
+            if name in self.raw_files:
+                return Response(self.raw_files[name], media_type="image/png")
+            return _error(404, f"File not found: {name}")
         if key == ("GET", "/server/info"):
             return _ok(self._server_info())
         if key == ("GET", "/printer/objects/query"):
