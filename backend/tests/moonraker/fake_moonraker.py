@@ -115,6 +115,8 @@ class FakeMoonraker:
                 return _error(503, "Klippy Host not connected")
             names = [part.split("=")[0] for part in request.url.query.split("&") if part]
             return _ok({"eventtime": 5.0, "status": self._select(names)})
+        if key == ("POST", "/printer/print/start"):
+            return _ok("ok")
         if key == ("POST", "/server/files/upload"):
             path = recorded.form.get("path", "")
             filename = recorded.files["file"][0]

@@ -6,6 +6,7 @@ from headlessslicer.api import (
     health,
     printables,
     printer,
+    prints,
     profiles,
     settings,
     slices,
@@ -21,6 +22,7 @@ api_router.include_router(printables.router)
 api_router.include_router(printer.router)
 api_router.include_router(uploads.router)
 api_router.include_router(slices.router)
+api_router.include_router(prints.router)
 api_router.include_router(profiles.router)
 api_router.include_router(spool.router)
 api_router.include_router(settings.router)
