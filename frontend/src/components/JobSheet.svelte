@@ -42,6 +42,7 @@
   let loadError = $state('')
   let fileId = $state('')
   let plate = $state(1)
+  let thumbFailed = $state<Record<string, boolean>>({})
   let filament = $state('')
   let process = $state('')
   let supports = $state<SupportMode>(BUILTIN_OVERRIDES.supports)
@@ -212,8 +213,16 @@
               {#each plates as p (p.index)}
                 <label class="plate" class:on={plate === p.index}>
                   <input type="radio" name="plate" value={p.index} bind:group={plate} />
-                  <!-- No endpoint serves source-plate thumbnails yet: placeholder. -->
-                  <span class="thumb" aria-hidden="true">{p.index}</span>
+                  <span class="thumb" aria-hidden="true">
+                    {#if p.thumbnail && !thumbFailed[`${fileId}:${p.index}`]}
+                      <img
+                        src={`/api/jobs/${job.job_id}/files/${fileId}/plates/${p.index}/thumbnail`}
+                        alt=""
+                        loading="lazy"
+                        onerror={() => (thumbFailed[`${fileId}:${p.index}`] = true)}
+                      />
+                    {:else}{p.index}{/if}
+                  </span>
                   <span>Plate {p.index}{p.name ? `: ${p.name}` : ''}</span>
                 </label>
               {/each}
@@ -459,6 +468,12 @@
   }
   .plate:has(input:focus-visible) {
     outline: 3px solid var(--accent);
+  }
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
   }
   .thumb {
     display: grid;
