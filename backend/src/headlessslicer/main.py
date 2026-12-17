@@ -18,7 +18,7 @@ from headlessslicer.connection import PrinterConnection, effective_settings
 from headlessslicer.db import Database
 from headlessslicer.events import EventBus
 from headlessslicer.logging import configure_logging
-from headlessslicer.push import PushService, SubscriptionStore, VapidKeys
+from headlessslicer.push import PrintEventNotifier, PushService, SubscriptionStore, VapidKeys
 from headlessslicer.settings_store import SettingsStore
 from headlessslicer.slicejobs import JobBackground
 
@@ -45,6 +45,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             VapidKeys.load_or_create(settings.data_dir),
             settings.vapid_contact,
         )
+        notifier = PrintEventNotifier(bus, app.state.push_service, store)
+        await notifier.start()
         connection = PrinterConnection(bus)
         app.state.settings_store = store
         app.state.printer_connection = connection
@@ -59,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             await background.close()
+            await notifier.close()
             await connection.close()
             bus.close()
             await db.close()
