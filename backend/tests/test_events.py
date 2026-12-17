@@ -81,7 +81,7 @@ def test_websocket_receives_published_events(app: FastAPI) -> None:
 
             assert event.type == "printer.status"
             assert event.data == {"state": "printing"}
-            assert bus.subscriber_count == 1
+            assert bus.subscriber_count == 2  # this client + the print notifier
 
         # Closing the socket unsubscribes the client.
-        _wait_for(lambda: bus.subscriber_count == 0)
+        _wait_for(lambda: bus.subscriber_count == 1)
