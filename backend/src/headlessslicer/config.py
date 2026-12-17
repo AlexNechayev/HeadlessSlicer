@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     max_files_per_job: PositiveInt = 500
     """Most files a job may hold: uploads plus extracted archive entries (junk excluded)."""
 
+    orca_resources_dir: Path | None = None
+    """OrcaSlicer's ``resources`` directory of the pinned version (its ``profiles/`` holds the
+    vendor profiles). In Docker the api image carries a copy at ``/opt/orca/resources``."""
+
     @field_validator("log_level", mode="before")
     @classmethod
     def _upper_log_level(cls, value: object) -> object:

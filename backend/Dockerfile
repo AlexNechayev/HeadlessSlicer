@@ -12,6 +12,12 @@ ARG PYTHON_IMAGE=python:3.12-slim
 # uv is copied from its official image; pinned so builds are reproducible.
 FROM ghcr.io/astral-sh/uv:0.11.29 AS uv
 
+# Orca's vendor profiles (HS-16 resolves preset inheritance against them). docker compose
+# replaces this stage with the slicer image (additional_contexts), so the profiles always
+# match the pinned Orca version; a plain `docker build` gets an empty directory.
+FROM ${PYTHON_IMAGE} AS orca
+RUN mkdir -p /opt/orca/resources/profiles
+
 # --- Stage 1: resolve and install the locked dependencies into /app/.venv ------------
 FROM ${PYTHON_IMAGE} AS build
 COPY --from=uv /uv /usr/local/bin/uv
@@ -42,7 +48,8 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     FORWARDED_ALLOW_IPS=* \
-    HS_DATA_DIR=/data
+    HS_DATA_DIR=/data \
+    HS_ORCA_RESOURCES_DIR=/opt/orca/resources
 
 # Same UID/GID as the slicer image, so both can share the /data volume.
 # /data is created and owned here, so a new named volume inherits the ownership.
@@ -52,6 +59,7 @@ RUN groupadd --system --gid 10001 app \
  && chown app:app /data
 
 COPY --from=build /app/.venv /app/.venv
+COPY --from=orca /opt/orca/resources/profiles /opt/orca/resources/profiles
 COPY docker/healthcheck.py /usr/local/bin/hs-healthcheck
 
 USER app
