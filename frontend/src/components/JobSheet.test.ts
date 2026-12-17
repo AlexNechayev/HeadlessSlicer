@@ -146,6 +146,25 @@ describe('form', () => {
     })
   })
 
+  it('shows plate thumbnails and falls back to the number on error', async () => {
+    const three_mf = {
+      objects: 2,
+      instances: 2,
+      is_project: true,
+      plates: [
+        { index: 1, name: null, thumbnail: null, objects: 1 },
+        { index: 2, name: 'Lid', thumbnail: 'Metadata/plate_2.png', objects: 1 },
+      ],
+    }
+    const { container } = await open(job([mf({ id: 'p', name: 'box.3mf', type: '3mf', three_mf })]))
+    const imgs = container.querySelectorAll('.plates img')
+    expect(imgs).toHaveLength(1)
+    expect(imgs[0].getAttribute('src')).toMatch(/\/files\/p\/plates\/2\/thumbnail$/)
+    expect(imgs[0].getAttribute('loading')).toBe('lazy')
+    await fireEvent.error(imgs[0])
+    expect(container.querySelectorAll('.plates img')).toHaveLength(0)
+  })
+
   it('sends the plate for a project 3MF', async () => {
     const three_mf = {
       objects: 2,

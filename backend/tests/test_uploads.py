@@ -10,7 +10,7 @@ from httpx import ASGITransport, AsyncClient
 
 from headlessslicer.config import Settings
 from headlessslicer.main import create_app
-from model_fixtures import binary_stl, minimal_3mf, zip_bytes
+from model_fixtures import PNG, bambu_project_3mf, binary_stl, minimal_3mf, zip_bytes
 
 pytestmark = pytest.mark.anyio
 
@@ -182,3 +182,34 @@ async def test_unknown_and_malicious_job_ids(
         r = await method(f"/api/jobs/{job_id}")
         assert r.status_code == 404
     assert sentinel.exists()
+
+
+async def test_plate_thumbnail_endpoint(client: AsyncClient, data_dir: Path) -> None:
+    r = await client.post(
+        "/api/uploads",
+        files=files(("proj.3mf", bambu_project_3mf()), ("plain.3mf", minimal_3mf())),
+    )
+    body = r.json()
+    job_id = body["job_id"]
+    proj = next(f for f in body["files"] if f["name"] == "proj.3mf")
+    plain = next(f for f in body["files"] if f["name"] == "plain.3mf")
+    url = f"/api/jobs/{job_id}/files/{proj['id']}/plates/2/thumbnail"
+    ok = await client.get(url)
+    assert ok.status_code == 200
+    assert ok.headers["content-type"] == "image/png"
+    assert "max-age" in ok.headers["cache-control"]
+    assert ok.content == PNG
+    assert (await client.get(url)).content == PNG  # served from the job-dir cache
+
+    missing = [
+        f"/api/jobs/{job_id}/files/{proj['id']}/plates/3/thumbnail",  # no such plate
+        f"/api/jobs/{job_id}/files/{plain['id']}/plates/1/thumbnail",  # plate without thumbnail
+        f"/api/jobs/{job_id}/files/nope/plates/1/thumbnail",
+        f"/api/jobs/{job_id}/files/ingest.json/plates/1/thumbnail",
+        f"/api/jobs/{'0' * 32}/files/{proj['id']}/plates/1/thumbnail",
+        f"/api/jobs/not-a-job/files/{proj['id']}/plates/1/thumbnail",
+    ]
+    for path in missing:
+        r = await client.get(path)
+        assert r.status_code == 404, path
+        assert set(r.json()) >= {"code", "message"}

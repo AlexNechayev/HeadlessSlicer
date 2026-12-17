@@ -9,6 +9,7 @@ LAN-only and unauthenticated like the rest of the API (see ``backend/README.md``
 """
 
 import logging
+import re
 import shutil
 from contextlib import ExitStack
 from pathlib import Path
@@ -17,7 +18,7 @@ from typing import Annotated
 import anyio
 from fastapi import APIRouter, Request, status
 from fastapi import Path as PathParam
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 from python_multipart.multipart import MultipartParser, parse_options_header
 
@@ -40,6 +41,7 @@ from headlessslicer.ingest import (
     load_result,
 )
 from headlessslicer.ingest.jobs import JOB_ID_RE, Job
+from headlessslicer.threemf import ThreeMfError, extract_thumbnails
 
 log = logging.getLogger(__name__)
 
@@ -278,3 +280,64 @@ async def delete_job_endpoint(job_id: JobId, settings: SettingsDep) -> Response:
         return _not_found(job_id)
     await anyio.to_thread.run_sync(delete_job, job)
     return Response(status_code=204)
+
+
+THUMB_CACHE_DIR = (
+    "plate_thumbs"  # <job>/plate_thumbs/<file_id>/plate_N.png, filled on first request
+)
+_FILE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _plate_thumbnail(job: Job, file_id: str, n: int, limits: IngestLimits) -> Path | None:
+    result = load_result(job)
+    model = next((f for f in result.files if f.id == file_id), None)
+    if model is None or model.three_mf is None:
+        return None
+    plate = next((p for p in model.three_mf.plates if p.index == n), None)
+    if plate is None or not plate.thumbnail:
+        return None
+    base = job.source_dir.resolve()
+    source = (base / model.path).resolve()
+    if not source.is_relative_to(base) or not source.is_file():
+        return None
+    cache = job.dir / THUMB_CACHE_DIR / file_id
+    target = cache / f"plate_{n}.png"
+    if target.is_file():
+        return target
+    try:
+        found = extract_thumbnails(source, cache, limits)
+    except (ThreeMfError, OSError):
+        return None
+    return found.get(n)
+
+
+@router.get(
+    "/jobs/{job_id}/files/{file_id}/plates/{n}/thumbnail",
+    response_class=FileResponse,
+    responses={200: {"content": {"image/png": {}}}, 404: {"model": ErrorBody}},
+)
+async def get_plate_thumbnail(
+    job_id: JobId,
+    file_id: Annotated[str, PathParam(max_length=64)],
+    n: Annotated[int, PathParam(ge=1, le=10000)],
+    settings: SettingsDep,
+) -> Response:
+    """The preview PNG of plate ``n`` of an uploaded 3MF (404 when there is none)."""
+    job = _find_job(settings, job_id)
+    if job is None:
+        return _not_found(job_id)
+    missing = error_response("thumbnail_not_found", "No thumbnail for this plate.", 404)
+    if not _FILE_ID_RE.fullmatch(file_id):
+        return missing
+    limits = IngestLimits.from_settings(settings)
+    try:
+        path = await anyio.to_thread.run_sync(_plate_thumbnail, job, file_id, n, limits)
+    except (FileNotFoundError, ValueError):
+        return _not_found(job_id)
+    if path is None:
+        return missing
+    return FileResponse(
+        path,
+        media_type="image/png",
+        headers={"Cache-Control": "private, max-age=86400, immutable"},
+    )
