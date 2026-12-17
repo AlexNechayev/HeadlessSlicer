@@ -46,7 +46,7 @@ async def test_app_startup_migrates_and_restarts_cleanly(settings: Settings) -> 
     for _ in range(2):
         app = create_app(settings)
         async with app.router.lifespan_context(app):
-            assert await app.state.db.schema_version() == 2
+            assert await app.state.db.schema_version() == 3
 
     assert settings.db_path.is_file()
 

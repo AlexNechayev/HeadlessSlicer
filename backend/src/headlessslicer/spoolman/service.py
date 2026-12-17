@@ -30,6 +30,7 @@ CACHE_TTL_S = 5.0
 
 class Spool(BaseModel):
     id: int
+    filament_id: int | None = None
     filament_name: str | None = None
     vendor: str | None = None
     material: str | None = None
@@ -44,7 +45,9 @@ class Spool(BaseModel):
 
 class SpoolSummary(BaseModel):
     id: int
+    filament_id: int | None = None
     filament_name: str | None = None
+    vendor: str | None = None
     material: str | None = None
     color_hex: str | None = None
     remaining_weight: float | None = None
@@ -68,6 +71,7 @@ def to_spool(raw: SpoolmanSpool) -> Spool:
     fil = raw.filament
     return Spool(
         id=raw.id,
+        filament_id=fil.id,
         filament_name=fil.name,
         vendor=fil.vendor.name if fil.vendor else None,
         material=fil.material,
@@ -152,7 +156,9 @@ class SpoolmanService:
             spools = [
                 SpoolSummary(
                     id=s.id,
+                    filament_id=s.filament.id,
                     filament_name=s.filament.name,
+                    vendor=s.filament.vendor.name if s.filament.vendor else None,
                     material=s.filament.material,
                     color_hex=s.filament.color_hex,
                     remaining_weight=s.remaining_weight,

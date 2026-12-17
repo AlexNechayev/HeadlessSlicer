@@ -50,6 +50,7 @@ async def test_active_spool(fake: FakeMoonraker, tmp_path: Path) -> None:
     assert body["configured"] and body["reachable"]
     assert body["spool"] == {
         "id": 3,
+        "filament_id": 1,
         "filament_name": "Galaxy Black",
         "vendor": "Prusament",
         "material": "PLA",
@@ -128,7 +129,9 @@ async def test_list(fake: FakeMoonraker, tmp_path: Path) -> None:
     assert body["spools"] == [
         {
             "id": 3,
+            "filament_id": 1,
             "filament_name": "Galaxy Black",
+            "vendor": "Prusament",
             "material": "PLA",
             "color_hex": "1A1A1A",
             "remaining_weight": 640.5,

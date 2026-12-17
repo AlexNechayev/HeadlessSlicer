@@ -86,6 +86,21 @@ describe('form', () => {
     expect((screen.getByLabelText('Quality') as HTMLSelectElement).value).toBe('0.20mm Standard')
   })
 
+  it('prefers the saved filament mapping over the fuzzy match', async () => {
+    routes['GET /api/filament-mapping/active'] = () =>
+      json(200, { mapped: true, preset: 'Generic PETG' })
+    await open()
+    expect((screen.getByLabelText('Filament') as HTMLSelectElement).value).toBe('Generic PETG')
+  })
+
+  it('ignores a mapped preset that is not in the profiles', async () => {
+    routes['GET /api/filament-mapping/active'] = () => json(200, { mapped: true, preset: 'Gone' })
+    await open()
+    expect((screen.getByLabelText('Filament') as HTMLSelectElement).value).toBe(
+      'Polymaker PolyLite PLA',
+    )
+  })
+
   it('falls back to the first filament without a spool and uses saved defaults', async () => {
     routes['GET /api/spool/active'] = () =>
       json(200, { configured: false, reachable: false, spool: null })
