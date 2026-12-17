@@ -33,6 +33,7 @@ All settings come from environment variables with the `HS_` prefix
 | `HS_MAX_EXTRACT_MB` | `1024` | Most bytes a job's ZIP archives may extract to in total (MiB). Also caps the uncompressed size of one 3MF. |
 | `HS_MAX_FILES_PER_JOB` | `500` | Most files in one job: uploads plus extracted archive entries (junk not counted). |
 | `HS_JOB_TTL_HOURS` | `24` | Job directories idle for longer are deleted (at startup, then hourly). Queued or running slices are kept. |
+| `HS_ORCA_VERSION` | unset | Pinned Orca version shown in Settings, Diagnostics (fallback when the worker heartbeat and `<resources>/../VERSION` do not say). |
 | `HS_ORCA_RESOURCES_DIR` | unset | OrcaSlicer's `resources` dir of the pinned version; `<dir>/profiles` holds the vendor profiles used to resolve imported presets. The api image sets `/opt/orca/resources` (copied from the slicer image by compose). |
 
 ## Layout

@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     """OrcaSlicer's ``resources`` directory of the pinned version (its ``profiles/`` holds the
     vendor profiles). In Docker the api image carries a copy at ``/opt/orca/resources``."""
 
+    orca_version: str | None = None
+    """The pinned OrcaSlicer version, shown in diagnostics. The worker heartbeat or
+    ``<orca_resources_dir>/../VERSION`` win when present."""
+
     vapid_contact: str = "mailto:headlessslicer@example.com"
     """VAPID contact (``sub`` claim) sent to push services: a ``mailto:`` or ``https://`` URI on a
     public domain. Apple rejects private domains (localhost, ``*.lan``) with 403."""
