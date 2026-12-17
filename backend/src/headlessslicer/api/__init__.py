@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from headlessslicer.api import (
+    diagnostics,
     filament_mapping,
     health,
     history,
@@ -34,5 +35,6 @@ api_router.include_router(filament_mapping.router)
 api_router.include_router(history.router)
 api_router.include_router(push.router)
 api_router.include_router(settings.router)
+api_router.include_router(diagnostics.router)
 
 __all__ = ["api_router"]

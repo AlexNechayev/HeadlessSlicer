@@ -3,6 +3,7 @@
   import FilamentMappingSection from '../components/FilamentMappingSection.svelte'
   import ProfilesSection from '../components/ProfilesSection.svelte'
   import NotificationsSection from '../components/NotificationsSection.svelte'
+  import DiagnosticsSection from '../components/DiagnosticsSection.svelte'
   import Page from '../components/Page.svelte'
 </script>
 
@@ -12,7 +13,7 @@
     <ProfilesSection />
     <FilamentMappingSection />
     <NotificationsSection />
-    <!-- Later: Spoolman, diagnostics. -->
+    <DiagnosticsSection />
   </div>
 </Page>
 
