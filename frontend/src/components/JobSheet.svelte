@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import SliceResult from './SliceResult.svelte'
   import ModelViewer from './ModelViewer.svelte'
+  import PrintStep from './PrintStep.svelte'
   import { formatSize, type UploadResult } from '../lib/importApi'
   import { live as appLive, type LiveEvent } from '../lib/ws.svelte'
   import {
@@ -118,11 +119,7 @@
     heading?.focus()
   })
 
-  // HS-34 replaces this with the pre-print checklist.
-  let printNote = $state('')
-  function placeholderPrint() {
-    printNote = 'Checklist coming next'
-  }
+  let printing = $state(false)
 
   async function slice(arrange = false) {
     showProblems = true
@@ -327,10 +324,19 @@
         presets={{ process, filament }}
         onback={() => (phase = 'form')}
         onleave={onclose}
-        onprint={placeholderPrint}
+        onprint={() => (printing = true)}
         {viewer}
       />
-      {#if printNote}<p class="hint" role="status">{printNote}</p>{/if}
+      {#if printing}
+        <PrintStep
+          jobId={job.job_id}
+          {filament}
+          quality={process}
+          model={file?.name}
+          bedLabel={profiles?.printer?.default_bed_type ?? null}
+          oncancel={() => (printing = false)}
+        />
+      {/if}
     {/if}
   </div>
 </div>
