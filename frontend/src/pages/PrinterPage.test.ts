@@ -92,6 +92,31 @@ describe('PrinterPage', () => {
     expect(link).toHaveAttribute('href', 'http://printer.local')
   })
 
+  it('uses the saved Mainsail URL from the settings API', async () => {
+    const printer = JSON.stringify(snap())
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async (input) =>
+      String(input).includes('/api/settings/connection')
+        ? new Response(
+            JSON.stringify({
+              moonraker_url: null,
+              has_api_key: false,
+              mainsail_url: 'http://m.lan/',
+            }),
+          )
+        : new Response(printer),
+    )
+    vi.stubGlobal('fetch', fetchImpl)
+    const live = new LiveEvents({
+      connectivity: new Connectivity(fetchImpl),
+      fetchImpl,
+      createSocket: (url) => new FakeSocket(url),
+    })
+    render(PrinterPage, { live })
+    const link = await screen.findByRole('link', { name: 'Open in Mainsail' })
+    expect(link).toHaveAttribute('href', 'http://m.lan')
+    vi.unstubAllGlobals()
+  })
+
   it('has no Mainsail link when unknown', async () => {
     renderPage(snap())
     await badge()

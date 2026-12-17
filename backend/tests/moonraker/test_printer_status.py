@@ -50,7 +50,7 @@ async def test_not_configured_is_offline(tmp_path: Path) -> None:
     assert body["state"] == "offline"
     assert body["connected"] is False
     assert body["message"] == "Moonraker not configured"
-    assert app.state.moonraker_ws is None
+    assert app.state.printer_connection.ws is None
 
 
 async def test_snapshot_and_incremental_update(fake: FakeMoonraker, tmp_path: Path) -> None:

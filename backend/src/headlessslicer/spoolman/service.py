@@ -99,7 +99,9 @@ class SpoolmanService:
             return await fn(temp)
 
     def _settings(self) -> Settings:
-        return self._state.settings
+        # Effective settings (stored connection over env) once the printer connection exists.
+        connection = getattr(self._state, "printer_connection", None)
+        return getattr(connection, "settings", None) or self._state.settings
 
     def _bus(self) -> EventBus | None:
         return getattr(self._state, "event_bus", None)
