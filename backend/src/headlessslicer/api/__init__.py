@@ -2,7 +2,16 @@
 
 from fastapi import APIRouter
 
-from headlessslicer.api import health, printables, printer, profiles, spool, uploads, ws
+from headlessslicer.api import (
+    health,
+    printables,
+    printer,
+    profiles,
+    settings,
+    spool,
+    uploads,
+    ws,
+)
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
@@ -12,5 +21,6 @@ api_router.include_router(printer.router)
 api_router.include_router(uploads.router)
 api_router.include_router(profiles.router)
 api_router.include_router(spool.router)
+api_router.include_router(settings.router)
 
 __all__ = ["api_router"]

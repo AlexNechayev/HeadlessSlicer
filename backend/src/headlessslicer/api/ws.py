@@ -29,7 +29,7 @@ async def events_socket(websocket: WebSocket, bus: EventBusDep) -> None:
         hello = Event(type="hello", data={"version": __version__})
         await websocket.send_text(hello.model_dump_json())
         # Current printer status right after hello (already subscribed, so no gap).
-        snapshot = current_snapshot(websocket.app.state.printer_tracker)
+        snapshot = current_snapshot(websocket.app.state.printer_connection.tracker)
         await websocket.send_text(
             Event(type=EVENT_TYPE, data=snapshot.model_dump(mode="json")).model_dump_json()
         )

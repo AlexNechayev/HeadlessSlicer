@@ -14,10 +14,11 @@ from headlessslicer import __version__
 from headlessslicer.api import api_router
 from headlessslicer.api.middleware import RequestContextMiddleware
 from headlessslicer.config import Settings
+from headlessslicer.connection import PrinterConnection, effective_settings
 from headlessslicer.db import Database
 from headlessslicer.events import EventBus
 from headlessslicer.logging import configure_logging
-from headlessslicer.printer import start_printer_status
+from headlessslicer.settings_store import SettingsStore
 
 log = logging.getLogger(__name__)
 
@@ -36,10 +37,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = settings
         app.state.db = db
         app.state.event_bus = bus
-        printer = start_printer_status(settings, bus)
-        app.state.moonraker_ws, app.state.printer_tracker = printer or (None, None)
-        if printer:
-            await printer[0].start()
+        store = SettingsStore(db)
+        connection = PrinterConnection(bus)
+        app.state.settings_store = store
+        app.state.printer_connection = connection
+        await connection.connect(await effective_settings(settings, store))
         log.info(
             "startup complete",
             extra={"version": __version__, "data_dir": str(settings.data_dir)},
@@ -47,8 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
-            if printer:
-                await printer[0].close()
+            await connection.close()
             bus.close()
             await db.close()
             log.info("shutdown complete")

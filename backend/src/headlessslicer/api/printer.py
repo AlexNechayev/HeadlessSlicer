@@ -9,4 +9,4 @@ router = APIRouter(tags=["printer"])
 
 @router.get("/printer", response_model=PrinterSnapshot)
 async def get_printer(request: Request) -> PrinterSnapshot:
-    return current_snapshot(request.app.state.printer_tracker)
+    return current_snapshot(request.app.state.printer_connection.tracker)
