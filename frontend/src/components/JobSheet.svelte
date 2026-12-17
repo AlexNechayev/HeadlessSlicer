@@ -19,6 +19,7 @@
     type Spool,
     type SupportMode,
   } from '../lib/slicingApi'
+  import { getActiveMapping } from '../lib/filamentMappingApi'
 
   let {
     job,
@@ -37,6 +38,7 @@
   let phase = $state<Phase>('loading')
   let profiles = $state<ActiveProfiles | null>(null)
   let spool = $state<Spool | null>(null)
+  let mappedPreset: string | null = null
   let loadError = $state('')
   let fileId = $state('')
   let plate = $state(1)
@@ -67,13 +69,19 @@
     phase = 'loading'
     loadError = ''
     try {
-      const [p, s] = await Promise.all([
+      const [p, s, mapped] = await Promise.all([
         getProfiles(),
         getActiveSpool().then(
           (x) => x.spool,
           () => null,
         ),
+        // The saved Spoolman-to-Orca mapping wins over the fuzzy match below.
+        getActiveMapping().then(
+          (x) => x.preset,
+          () => null,
+        ),
       ])
+      mappedPreset = mapped
       profiles = p
       spool = s
     } catch (e) {
@@ -90,7 +98,10 @@
     infill = d.overrides?.infill ?? infill
     process =
       profiles.processes.find((x) => x.name === d.quality)?.name ?? profiles.processes[0].name
-    filament = matchFilament(spool, profiles.filaments) ?? profiles.filaments[0].name
+    filament =
+      profiles.filaments.find((x) => x.name === mappedPreset)?.name ??
+      matchFilament(spool, profiles.filaments) ??
+      profiles.filaments[0].name
     fileId = supported[0]?.id ?? ''
     phase = 'form'
   }
