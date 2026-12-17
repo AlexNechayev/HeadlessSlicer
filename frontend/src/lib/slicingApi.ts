@@ -63,6 +63,11 @@ export interface SliceStatus {
   metadata?: SliceMetadata | null
   warnings?: string[]
   error?: { code: string; message: string } | null
+  elapsed_s?: number | null
+  log_tail?: string | null
+  gcode_url?: string | null
+  log_url?: string | null
+  thumbnail_url?: string | null
 }
 
 export class SliceApiError extends Error {
