@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import SliceResult from './SliceResult.svelte'
+  import ModelViewer from './ModelViewer.svelte'
   import { formatSize, type UploadResult } from '../lib/importApi'
   import { live as appLive, type LiveEvent } from '../lib/ws.svelte'
   import {
@@ -318,11 +319,24 @@
         onback={() => (phase = 'form')}
         onleave={onclose}
         onprint={placeholderPrint}
+        {viewer}
       />
       {#if printNote}<p class="hint" role="status">{printNote}</p>{/if}
     {/if}
   </div>
 </div>
+
+{#snippet viewer()}
+  {#if file}
+    <ModelViewer
+      jobId={job.job_id}
+      fileId={file.id}
+      fileType={file.type}
+      fileName={file.name}
+      multiPlate={plates.length > 1}
+    />
+  {/if}
+{/snippet}
 
 <style>
   .backdrop {

@@ -6,6 +6,7 @@ from headlessslicer.api import (
     filament_mapping,
     health,
     history,
+    models,
     printables,
     printer,
     prints,
@@ -25,6 +26,7 @@ api_router.include_router(printables.router)
 api_router.include_router(printer.router)
 api_router.include_router(uploads.router)
 api_router.include_router(slices.router)
+api_router.include_router(models.router)
 api_router.include_router(prints.router)
 api_router.include_router(profiles.router)
 api_router.include_router(spool.router)
