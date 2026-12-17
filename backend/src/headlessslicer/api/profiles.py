@@ -2,6 +2,7 @@
 
 from typing import Annotated
 
+import anyio
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -10,6 +11,7 @@ from starlette.requests import HTTPConnection
 from headlessslicer.api.deps import DatabaseDep, SettingsDep
 from headlessslicer.profiles import ProfileError, ProfileService
 from headlessslicer.profiles.models import ActiveProfiles, ImportPreview
+from headlessslicer.threemf.models import Bed
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
 
@@ -49,6 +51,38 @@ _errors = {c: {"model": ProfileErrorBody} for c in (400, 404, 413, 422)}
 async def list_active(profiles: ProfilesDep) -> ActiveProfiles:
     """Names of the active printer, process and filament presets (empty before the first import)."""
     return await profiles.active()
+
+
+class BedBody(BaseModel):
+    x0: float
+    y0: float
+    width: float
+    depth: float
+    height: float | None = None
+    """``printable_height`` of the printer preset, when it has one."""
+
+
+def _no_bed(message: str) -> JSONResponse:
+    body = ProfileErrorBody(code="not_found", message=message)
+    return JSONResponse(body.model_dump(), status_code=status.HTTP_404_NOT_FOUND)
+
+
+@router.get("/bed", response_model=BedBody, responses=_errors)
+async def get_bed(profiles: ProfilesDep) -> BedBody | JSONResponse:
+    """Bed size (mm) of the active printer, from ``printable_area`` and ``printable_height``."""
+    active = await profiles.active_set()
+    if active is None:
+        return _no_bed("No active printer profile.")
+    try:
+        flat = await anyio.to_thread.run_sync(active.flat, "machine")
+        bed = Bed.from_printable_area(flat.get("printable_area") or [])
+    except (ProfileError, KeyError, OSError, ValueError, TypeError, AttributeError):
+        return _no_bed("The printer profile has no usable bed size.")
+    try:
+        height = float(flat.get("printable_height"))
+    except (TypeError, ValueError):
+        height = None
+    return BedBody(x0=bed.x0, y0=bed.y0, width=bed.width, depth=bed.depth, height=height)
 
 
 @router.post(

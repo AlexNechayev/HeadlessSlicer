@@ -386,3 +386,48 @@ async def test_watcher_ends_when_job_is_deleted(app: FastAPI, settings: Settings
             break
         await asyncio.sleep(0.02)
     assert tracker.watching() == set()
+
+
+@pytest.mark.anyio
+async def test_model_endpoint_serves_the_upload(client: AsyncClient):
+    data = binary_stl(3)
+    job_id, file_id = await upload(client, "cube.stl", data)
+    resp = await client.get(f"/api/jobs/{job_id}/files/{file_id}/model")
+    assert resp.status_code == 200
+    assert resp.content == data
+    assert resp.headers["content-type"].startswith("model/stl")
+
+
+@pytest.mark.anyio
+async def test_model_endpoint_rejects_unknown_and_unsafe_ids(client: AsyncClient):
+    job_id, file_id = await upload(client, "cube.stl", binary_stl(3))
+    assert (await client.get(f"/api/jobs/{job_id}/files/nope/model")).status_code == 404
+    assert (await client.get(f"/api/jobs/{'0' * 32}/files/{file_id}/model")).status_code == 404
+    assert (await client.get(f"/api/jobs/..%2F..%2Fx/files/{file_id}/model")).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_model_endpoint_size_limit(client: AsyncClient, monkeypatch: pytest.MonkeyPatch):
+    from headlessslicer.api import models
+
+    job_id, file_id = await upload(client, "cube.stl", binary_stl(3))
+    monkeypatch.setattr(models, "MAX_VIEW_BYTES", 10)
+    resp = await client.get(f"/api/jobs/{job_id}/files/{file_id}/model")
+    assert resp.status_code == 413
+
+
+@pytest.mark.anyio
+async def test_profiles_bed(client: AsyncClient, active, app: FastAPI, settings: Settings):
+    assert (await client.get("/api/profiles/bed")).json() == {
+        "x0": 0, "y0": 0, "width": 250, "depth": 250, "height": None,
+    }  # fmt: skip
+    flat = settings.data_dir / "profiles" / ("a" * 32) / "flat" / "machine.json"
+    flat.write_text(json.dumps({"name": "M", "printable_area": BED250, "printable_height": "300"}))
+    assert (await client.get("/api/profiles/bed")).json()["height"] == 300
+
+
+@pytest.mark.anyio
+async def test_profiles_bed_without_profiles(client: AsyncClient):
+    resp = await client.get("/api/profiles/bed")
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "not_found"
