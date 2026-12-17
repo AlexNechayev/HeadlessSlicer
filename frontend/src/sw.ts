@@ -7,8 +7,7 @@
  *   "Server unreachable" screen with a Retry button (see src/lib/connectivity).
  * - Never handles `/api/*` or `/browse/*`: those always go straight to the network.
  *
- * Add new event handlers (e.g. `push` and `notificationclick` for HS-35/37) at the
- * bottom of this file.
+ * `push` and `notificationclick` handlers (HS-37) are at the bottom of this file.
  */
 import { clientsClaim } from 'workbox-core'
 import {
@@ -18,6 +17,14 @@ import {
 } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { isNetworkOnly } from './lib/network-only'
+import {
+  normalizePrefs,
+  parsePushPayload,
+  PREFS_CACHE,
+  PREFS_KEY,
+  shouldShow,
+  type PushPrefs,
+} from './lib/pushPayload'
 
 declare let self: ServiceWorkerGlobalScope
 
@@ -40,3 +47,54 @@ cleanupOutdatedCaches()
 
 // Every other in-app navigation gets the precached shell; the hash router does the rest.
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')))
+
+async function readPrefs(): Promise<PushPrefs> {
+  try {
+    const res = await (await caches.open(PREFS_CACHE)).match(PREFS_KEY)
+    return normalizePrefs(res ? await res.json() : null)
+  } catch {
+    return normalizePrefs(null)
+  }
+}
+
+self.addEventListener('push', (event) => {
+  const msg = parsePushPayload(event.data ? event.data.text() : null)
+  event.waitUntil(
+    (async () => {
+      // Per-event toggles are stored client-side (mirrored into Cache Storage by the page).
+      if (!shouldShow(msg.kind, await readPrefs())) return
+      await self.registration.showNotification(msg.title, {
+        body: msg.body,
+        tag: msg.tag,
+        icon: msg.icon ?? '/pwa-192x192.png',
+        data: { url: msg.url },
+      })
+    })(),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const data = event.notification.data as { url?: unknown } | null
+  const target = new URL(
+    typeof data?.url === 'string' ? data.url : '/#/printer',
+    self.location.origin,
+  )
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const win = wins.find((c) => new URL(c.url).origin === target.origin)
+      if (win) {
+        await win.focus()
+        // navigate() is unsupported in some Safari versions; fall back to opening a window.
+        try {
+          await win.navigate(target.href)
+        } catch {
+          /* focused is good enough */
+        }
+        return
+      }
+      await self.clients.openWindow(target.href)
+    })(),
+  )
+})
