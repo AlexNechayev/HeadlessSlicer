@@ -53,6 +53,18 @@ class Settings(BaseSettings):
     """OrcaSlicer's ``resources`` directory of the pinned version (its ``profiles/`` holds the
     vendor profiles). In Docker the api image carries a copy at ``/opt/orca/resources``."""
 
+    vapid_contact: str = "mailto:headlessslicer@example.com"
+    """VAPID contact (``sub`` claim) sent to push services: a ``mailto:`` or ``https://`` URI on a
+    public domain. Apple rejects private domains (localhost, ``*.lan``) with 403."""
+
+    @field_validator("vapid_contact")
+    @classmethod
+    def _vapid_contact(cls, value: str) -> str:
+        value = value.strip()
+        if not value.startswith(("mailto:", "https://")):
+            raise ValueError("must start with mailto: or https://")
+        return value
+
     @field_validator("log_level", mode="before")
     @classmethod
     def _upper_log_level(cls, value: object) -> object:
