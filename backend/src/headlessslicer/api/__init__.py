@@ -9,6 +9,7 @@ from headlessslicer.api import (
     printer,
     prints,
     profiles,
+    push,
     settings,
     slices,
     spool,
@@ -27,6 +28,7 @@ api_router.include_router(prints.router)
 api_router.include_router(profiles.router)
 api_router.include_router(spool.router)
 api_router.include_router(history.router)
+api_router.include_router(push.router)
 api_router.include_router(settings.router)
 
 __all__ = ["api_router"]

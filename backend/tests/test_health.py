@@ -13,7 +13,7 @@ async def test_health_reports_ok_with_database(client: AsyncClient) -> None:
     assert response.json() == {
         "status": "ok",
         "version": __version__,
-        "database": {"reachable": True, "schema_version": 1},
+        "database": {"reachable": True, "schema_version": 2},
     }
 
 

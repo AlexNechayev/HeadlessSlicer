@@ -18,6 +18,7 @@ from headlessslicer.connection import PrinterConnection, effective_settings
 from headlessslicer.db import Database
 from headlessslicer.events import EventBus
 from headlessslicer.logging import configure_logging
+from headlessslicer.push import PushService, SubscriptionStore, VapidKeys
 from headlessslicer.settings_store import SettingsStore
 from headlessslicer.slicejobs import JobBackground
 
@@ -39,6 +40,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db = db
         app.state.event_bus = bus
         store = SettingsStore(db)
+        app.state.push_service = PushService(
+            SubscriptionStore(db),
+            VapidKeys.load_or_create(settings.data_dir),
+            settings.vapid_contact,
+        )
         connection = PrinterConnection(bus)
         app.state.settings_store = store
         app.state.printer_connection = connection
