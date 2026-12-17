@@ -1,12 +1,14 @@
 <script lang="ts">
   import ConnectionSection from '../components/ConnectionSection.svelte'
+  import ProfilesSection from '../components/ProfilesSection.svelte'
   import Page from '../components/Page.svelte'
 </script>
 
 <Page title="Settings">
   <div class="sections">
     <ConnectionSection />
-    <!-- Later: profiles, notifications, Spoolman, diagnostics. -->
+    <ProfilesSection />
+    <!-- Later: notifications, Spoolman, diagnostics. -->
   </div>
 </Page>
 
