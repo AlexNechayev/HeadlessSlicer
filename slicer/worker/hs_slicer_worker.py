@@ -10,6 +10,7 @@ service through files on the shared data volume, inside each job directory
                          process        flattened process profile JSON             required
                          filaments      list of flattened filament profile JSONs   required, >= 1
                          thumbnail_png  PNG to embed as the G-code thumbnail       optional
+                         args           extra orca options, e.g. ["--slice", "2"]  optional
                          timeout_s      overrides HS_SLICE_TIMEOUT_S for this job  optional
                        Relative paths are relative to the job directory; every path must
                        resolve inside the data directory.
@@ -279,6 +280,9 @@ def validate_request(request: dict[str, Any], job_dir: Path) -> dict[str, Any]:
     for p in (model, machine, process, *filaments):
         if not p.is_file():
             raise RequestError(f"file not found: {p.name}")
+    args = request.get("args")
+    if args is not None and not (isinstance(args, list) and all(isinstance(a, str) for a in args)):
+        raise RequestError("args must be a list of strings")
     return {**request, "model": model, "machine": machine, "process": process,
             "filaments": filaments}  # fmt: skip
 
@@ -405,9 +409,22 @@ class Worker:
                             elapsed_s=result.get("elapsed_s", 0.0))  # fmt: skip
         write_json_atomic(job_dir / RESULT, result)
 
+    @staticmethod
+    def slice_args(request: dict[str, Any]) -> list[str]:
+        """Orca's slicing options: the request's ``args`` (HS-20, e.g. ``--slice 2``), default
+        ``--slice 0`` (every plate; a lone STL/OBJ yields plate_1)."""
+        args = [str(a) for a in request.get("args") or []]
+        return args if "--slice" in args else [*args, "--slice", "0"]
+
+    @classmethod
+    def plate_file(cls, request: dict[str, Any]) -> str:
+        args = cls.slice_args(request)
+        n = args[args.index("--slice") + 1] if args.index("--slice") + 1 < len(args) else "0"
+        return f"plate_{int(n) if n.isdigit() and int(n) > 0 else 1}.gcode"
+
     def command(self, request: dict[str, Any], outdir: Path) -> list[str]:
         return [
-            self.orca_bin, "--slice", "0",
+            self.orca_bin, *self.slice_args(request),
             "--load-settings", f"{request['machine']};{request['process']}",
             "--load-filaments", ";".join(str(f) for f in request["filaments"]),
             "--outputdir", str(outdir),
@@ -453,7 +470,8 @@ class Worker:
         orca_result = read_json(outdir / "result.json")
         return_code = orca_result.get("return_code") if orca_result else None
         oom = exit_code in (137, -signal.SIGKILL) and not timed_out and orca_result is None
-        gcode = outdir / "plate_1.gcode"
+        gcode_name = self.plate_file(request)
+        gcode = outdir / gcode_name
         base = {
             "exit_code": exit_code, "return_code": return_code,
             "orca_error": orca_result.get("error_string") if orca_result else None,
@@ -473,7 +491,7 @@ class Worker:
             meta["layer_height"] = round(float(orca_result.get("layer_height", 0)), 4)
         plates = (orca_result or {}).get("sliced_plates") or []
         warnings = [w for p in plates if (w := str(p.get("warning_message") or "").strip())]
-        return {"ok": True, **base, "gcode": f"{OUTDIR}/plate_1.gcode", "metadata": meta,
+        return {"ok": True, **base, "gcode": f"{OUTDIR}/{gcode_name}", "metadata": meta,
                 "warnings": warnings, "thumbnail": thumbnail, "timed_out": False}  # fmt: skip
 
     def embed_thumbnail(self, job_dir: Path, request: dict[str, Any], gcode: Path) -> dict[str, Any]:

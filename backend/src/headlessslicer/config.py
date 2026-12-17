@@ -6,7 +6,7 @@ Every setting is documented in ``backend/README.md``; keep the two in sync.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AnyHttpUrl, PositiveInt, SecretStr, field_validator
+from pydantic import AnyHttpUrl, PositiveFloat, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -44,6 +44,10 @@ class Settings(BaseSettings):
 
     max_files_per_job: PositiveInt = 500
     """Most files a job may hold: uploads plus extracted archive entries (junk excluded)."""
+
+    job_ttl_hours: PositiveFloat = 24
+    """Job directories untouched for this long are deleted (hourly sweep); queued or running
+    slices are kept."""
 
     orca_resources_dir: Path | None = None
     """OrcaSlicer's ``resources`` directory of the pinned version (its ``profiles/`` holds the
