@@ -98,6 +98,17 @@ def check_state(snapshot: PrinterSnapshot) -> None:
     )
 
 
+def require_checklist(confirmed: dict[str, bool]) -> None:
+    """Raise ``checklist_incomplete`` (422) unless every checklist item is confirmed."""
+    missing = [k for k, v in confirmed.items() if not v]
+    if missing:
+        raise PrintFailure(
+            "checklist_incomplete",
+            f"Confirm every checklist item before printing (missing: {', '.join(missing)}).",
+            422,
+        )
+
+
 def _message(exc: Exception) -> str:
     return getattr(exc, "message", None) or str(exc)
 
@@ -147,7 +158,13 @@ async def upload_and_start(
         raise PrintFailure("printer_offline", "Moonraker is unreachable", 503) from exc
     except MoonrakerError as exc:
         raise PrintFailure("upload_failed", _message(exc), 502) from exc
-    # The printer may have changed while the file was uploading.
+    return await start_existing(client, path)
+
+
+async def start_existing(client: MoonrakerClient, path: str) -> PrintStarted:
+    """Re-check the printer over HTTP, then start the file already on it (``path`` is under
+    the ``gcodes`` root)."""
+    # The printer may have changed since the caller's last check.
     check_state(await query_snapshot(client))
     try:
         await client.start_print(path)

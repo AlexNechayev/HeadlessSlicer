@@ -26,6 +26,7 @@ from headlessslicer.printstart import (
     PrintStarted,
     check_state,
     gcode_name,
+    require_checklist,
     upload_and_start,
 )
 from headlessslicer.slicejobs import load_status
@@ -77,13 +78,10 @@ async def start_print(
 ) -> PrintStarted | JSONResponse:
     """Start the job's finished slice on the printer, after the mandatory checklist."""
     confirmed = body.confirmed
-    if not (confirmed.bed_clear and confirmed.filament_loaded and confirmed.plate_ok):
-        missing = [k for k, v in confirmed.model_dump().items() if not v]
-        return _error(
-            "checklist_incomplete",
-            f"Confirm every checklist item before printing (missing: {', '.join(missing)}).",
-            422,
-        )
+    try:
+        require_checklist(confirmed.model_dump())
+    except PrintFailure as exc:
+        return _error(exc.code, exc.message, exc.status)
     job = _job(settings, job_id)
     if job is None:
         return _error("job_not_found", "No such job.", 404)

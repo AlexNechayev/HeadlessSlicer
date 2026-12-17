@@ -85,6 +85,8 @@ export function printErrorMessage(e: PrintApiError): string {
       return `The file could not be sent to the printer${e.message ? `: ${e.message}` : ''}. Try again.`
     case 'start_failed':
       return `The file is on the printer; you can start it from History or Mainsail${e.message ? ` (printer said: ${e.message})` : ''}.`
+    case 'file_missing':
+      return 'The G-code file was deleted from the printer, so it cannot be re-printed.'
     case 'network':
       return e.message
     default:
