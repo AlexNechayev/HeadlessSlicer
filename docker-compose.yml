@@ -64,6 +64,8 @@ services:
       - HS_LOG_LEVEL=${HS_LOG_LEVEL:-INFO}
       # Passed only when set (in .env or the shell): the API rejects an empty URL.
       - HS_MOONRAKER_URL
+      # Optional; Apple rejects a private-domain contact. Passed only when set.
+      - HS_VAPID_CONTACT
     volumes:
       - ${HS_DATA_VOLUME:-hs-data}:/data
     networks:
