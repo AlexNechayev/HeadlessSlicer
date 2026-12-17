@@ -1,5 +1,6 @@
 import asyncio
 import socket
+import time
 from pathlib import Path
 from typing import Any
 
@@ -116,11 +117,18 @@ async def test_ws_client_gets_snapshot_after_hello(fake: FakeMoonraker, tmp_path
 
     def run() -> list[dict[str, Any]]:
         with TestClient(app) as client:
+            # The snapshot is whatever the tracker holds at connect time, which is
+            # offline/startup until the Moonraker handshake finishes. Wait for the real
+            # condition (tracker ready) so the snapshot is deterministic.
+            deadline = time.monotonic() + 10
+            while client.get("/api/printer").json()["state"] != "ready_idle":
+                assert time.monotonic() < deadline, "printer never became ready_idle"
+                time.sleep(0.01)
             with client.websocket_connect("/api/ws") as ws:
-                messages = [ws.receive_json(), ws.receive_json()]
-            return messages
+                return [ws.receive_json(), ws.receive_json()]
 
     messages = await asyncio.to_thread(run)
     assert messages[0]["type"] == "hello"
     assert messages[1]["type"] == "printer.status"
-    assert messages[1]["data"]["state"] in ("offline", "ready_idle")
+    assert messages[1]["data"]["state"] == "ready_idle"
+    assert messages[1]["data"]["connected"] is True
