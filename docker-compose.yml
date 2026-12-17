@@ -52,6 +52,11 @@ services:
   api:
     build:
       context: ./backend
+      # The api resolves Orca profile inheritance (HS-16) against the vendor profiles of the
+      # pinned Orca. They live in the slicer image, so the api image copies them at build
+      # time (backend/Dockerfile, stage "orca"): no extra volume, always the pinned version.
+      additional_contexts:
+        orca: service:slicer
     image: headlessslicer/api:${HS_IMAGE_TAG:-local}
     restart: unless-stopped
     environment:

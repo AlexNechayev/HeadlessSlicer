@@ -32,6 +32,7 @@ All settings come from environment variables with the `HS_` prefix
 | `HS_MAX_UPLOAD_MB` | `200` | Largest accepted uploaded file, per file (MiB). |
 | `HS_MAX_EXTRACT_MB` | `1024` | Most bytes a job's ZIP archives may extract to in total (MiB). Also caps the uncompressed size of one 3MF. |
 | `HS_MAX_FILES_PER_JOB` | `500` | Most files in one job: uploads plus extracted archive entries (junk not counted). |
+| `HS_ORCA_RESOURCES_DIR` | unset | OrcaSlicer's `resources` dir of the pinned version; `<dir>/profiles` holds the vendor profiles used to resolve imported presets. The api image sets `/opt/orca/resources` (copied from the slicer image by compose). |
 
 ## Layout
 
@@ -220,3 +221,21 @@ directory may hold partial output, so delete it with `delete_job(job)`:
 | `UnsupportedUploadError` | `unsupported_upload` | raised by `check_upload_name()` only |
 
 The first four subclass `LimitExceededError` (HTTP 413).
+
+## Profile import
+
+`headlessslicer.profiles` imports the desktop's Orca preset bundle (PRD F4, HS-03 findings).
+
+| Endpoint | |
+|---|---|
+| `POST /api/profiles/import` | multipart: `bundle` (`.orca_printer`), optional `vendor` (ZIP of `<Orca data dir>/system/<Vendor>.json` + `<Vendor>/`). 201 with a preview: `id`, printer/process/filament names, `warnings`, `diff` against the active set (`added`, `removed`, `changed[].keys[]` with `old`/`new` and the preset that set each). Nothing is active yet. 422 `invalid_bundle`, `invalid_vendor`, `unresolved_inheritance` (names the missing vendor/preset); 400 `unsafe_archive`; 413 `limit_exceeded`. |
+| `GET /api/profiles/import/{id}` | The preview again, diffed against the current active set. 404 once activated or expired (staging is purged after 24 h). |
+| `POST /api/profiles/import/{id}/activate` | Atomically makes it the active set; returns the active listing. Idempotent. |
+| `GET /api/profiles` | Active `printer`, `processes`, `filaments` (names plus system name); `set_id: null` before the first activation. |
+
+Storage: `$HS_DATA_DIR/profiles/.staging/<id>/` until activated, then `profiles/<id>/` (rename), with
+`raw/` (uploads as received), `flat/machine.json`, `flat/{process,filament}/<slug>.json`
+(flattened, `compatible_printers` set, no chain left) and `manifest.json`. The active set is the
+`profiles.active` row in `settings`; previous sets stay on disk. Resolution order: uploaded vendor,
+then `$HS_ORCA_RESOURCES_DIR/profiles`. Code that slices uses
+`await ProfileService.active_set()` then `.preset_path("process", name)` (`"machine"` takes no name).
