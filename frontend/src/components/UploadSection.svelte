@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiError, formatSize, uploadFiles, type UploadResult } from '../lib/importApi'
   import { jobStore } from '../lib/job.svelte'
+  import JobSheet from './JobSheet.svelte'
 
   let { upload = uploadFiles }: { upload?: typeof uploadFiles } = $props()
 
@@ -9,7 +10,7 @@
   let busy = $state(false)
   let progress = $state(0)
   let error = $state<ApiError | null>(null)
-  let notice = $state('')
+  let sheetOpen = $state(false)
 
   const result = $derived(jobStore.current)
 
@@ -18,7 +19,6 @@
     busy = true
     progress = 0
     error = null
-    notice = ''
     try {
       jobStore.set(await upload(files, (p) => (progress = p)))
     } catch (e) {
@@ -39,11 +39,6 @@
   function planeLabel(r: UploadResult['files'][number]) {
     const plates = r.three_mf?.plates ?? []
     return plates.length > 1 ? `${plates.length} plates` : ''
-  }
-
-  // Placeholder until the New Print Job sheet (HS-27) replaces it.
-  function proceed() {
-    notice = 'Job sheet coming next'
   }
 </script>
 
@@ -114,14 +109,17 @@
         {/each}
       </ul>
       {#if result.files.some((f) => f.supported)}
-        <button class="primary" type="button" onclick={proceed}>Continue</button>
+        <button class="primary" type="button" onclick={() => (sheetOpen = true)}>Continue</button>
       {:else}
         <p class="why" role="alert">None of these files can be sliced. Try another model.</p>
       {/if}
-      {#if notice}<p class="hint" role="status">{notice}</p>{/if}
     </div>
   {/if}
 </section>
+
+{#if sheetOpen && result}
+  <JobSheet job={result} onclose={() => (sheetOpen = false)} />
+{/if}
 
 <style>
   .card {

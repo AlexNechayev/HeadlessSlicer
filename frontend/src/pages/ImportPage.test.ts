@@ -98,7 +98,7 @@ describe('upload', () => {
     expect(screen.getByText(/2 plates/)).toBeInTheDocument()
     expect(jobStore.current?.job_id).toBe('j1')
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Job sheet coming next')
+    expect(screen.getByRole('dialog', { name: 'New print job' })).toBeTruthy()
   })
 
   it('shows typed errors and retries', async () => {
