@@ -30,6 +30,11 @@ class SliceRequest(BaseModel):
     filaments: list[str] = Field(min_length=1, description="Flattened filament profile JSONs.")
     thumbnail_png: str | None = Field(default=None, description="PNG to embed (3MF plate_N.png).")
     timeout_s: float | None = Field(default=None, gt=0, description="Overrides the worker default.")
+    args: list[str] | None = Field(
+        default=None,
+        description="Extra orca-slicer options such as PreparedThreeMf.slicer_args "
+        "('--slice N' picks the plate; without it the worker slices with '--slice 0').",
+    )
 
 
 class SliceResult(BaseModel):
@@ -95,7 +100,8 @@ async def watch_slice(
     result appears; return it. Cancel the task to stop watching (the slice keeps running).
 
     Payload: job_id, state, queue_position, stage, percent, elapsed_s, and on the last event
-    ok / error_code / error."""
+    ok / error_code / error. Raises ``FileNotFoundError`` if the job directory is deleted
+    while the slice has no result."""
     last: dict[str, Any] | None = None
     while True:
         result = await asyncio.to_thread(read_result, job)
@@ -109,4 +115,6 @@ async def watch_slice(
                 last = progress
         if result is not None:
             return result
+        if not job.dir.is_dir():
+            raise FileNotFoundError(job.dir)
         await asyncio.sleep(interval_s)

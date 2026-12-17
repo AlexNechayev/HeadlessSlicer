@@ -270,3 +270,18 @@ def test_parse_duration() -> None:
     assert w.parse_duration("1d 2h 3m 4s") == 93784
     assert w.parse_duration("9m 54s") == 594
     assert w.parse_duration("nonsense") is None
+
+
+def test_slice_args_default_and_plate_file() -> None:
+    assert w.Worker.slice_args({}) == ["--slice", "0"]
+    assert w.Worker.plate_file({}) == "plate_1.gcode"
+    request = {"args": ["--allow-newer-file", "--slice", "3"]}
+    assert w.Worker.slice_args(request) == ["--allow-newer-file", "--slice", "3"]
+    assert w.Worker.plate_file(request) == "plate_3.gcode"
+    assert w.Worker.slice_args({"args": ["--allow-newer-file"]})[-2:] == ["--slice", "0"]
+
+
+def test_args_must_be_strings(data: Path) -> None:
+    job = submit(data, "badargs", args="--slice 2")
+    with pytest.raises(w.RequestError):
+        w.validate_request(json.loads((job / w.REQUEST).read_text()), job)

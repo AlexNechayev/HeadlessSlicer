@@ -32,6 +32,7 @@ All settings come from environment variables with the `HS_` prefix
 | `HS_MAX_UPLOAD_MB` | `200` | Largest accepted uploaded file, per file (MiB). |
 | `HS_MAX_EXTRACT_MB` | `1024` | Most bytes a job's ZIP archives may extract to in total (MiB). Also caps the uncompressed size of one 3MF. |
 | `HS_MAX_FILES_PER_JOB` | `500` | Most files in one job: uploads plus extracted archive entries (junk not counted). |
+| `HS_JOB_TTL_HOURS` | `24` | Job directories idle for longer are deleted (at startup, then hourly). Queued or running slices are kept. |
 | `HS_ORCA_RESOURCES_DIR` | unset | OrcaSlicer's `resources` dir of the pinned version; `<dir>/profiles` holds the vendor profiles used to resolve imported presets. The api image sets `/opt/orca/resources` (copied from the slicer image by compose). |
 
 ## Layout
@@ -100,6 +101,29 @@ src/headlessslicer/
 - `GET /api/jobs/{job_id}`: the stored ingest result. `404 {"code": "job_not_found"}` for an
   unknown or malformed id (ids must be 32 hex chars, so no path traversal).
 - `DELETE /api/jobs/{job_id}`: removes the job directory; 204, or the same 404.
+
+**Slice jobs (HS-20).** The job already exists from the upload, so the slice is created *on* it:
+- `POST /api/jobs/{job_id}/slice` with `{file_id, plate?, process, filament, overrides?, arrange?}`
+  (preset names from `GET /api/profiles`; `overrides` as in HS-19; `arrange` re-arranges a 3MF
+  plate that doesn't fit). Returns `202 {job_id, state: "queued", queue_position}`. Errors are
+  `{code, message, recommendation?}`: `job_not_found`, `file_not_found`, `preset_not_found`,
+  `plate_not_found` (404); `no_active_profiles`, `slice_in_progress` (409); `unsupported_file`,
+  `object_too_large`, `invalid_3mf`, `invalid_machine_profile` and `plate_does_not_fit` (422, with
+  `recommendation: "arrange"`; resend with `arrange: true`).
+- `GET /api/jobs/{job_id}/slice`: `{state: queued|running|done|failed, queue_position, stage,
+  percent, elapsed_s}`, plus once ended `ok`, `metadata` (`estimated_time_s`, `estimated_time`,
+  `filament_mm`, `filament_g`, `layer_height`, `layer_count`), `warnings`, `error {code, message}`
+  and `log_tail` (failed), `gcode_url`, `log_url`, `thumbnail_url` (3MF projects). 404
+  `slice_not_found` before the first slice.
+- `GET /api/jobs/{job_id}/gcode` (attachment), `/log` (text), `/thumbnail` (PNG); 404
+  `file_not_found` when there is none. File names come from JSON written by the worker, so each is
+  resolved and must stay inside the job directory.
+- Events on `/api/ws`: `slice.progress` (`job_id, state, queue_position, stage, percent,
+  elapsed_s`; the last one also has `ok, error_code, error`), then `slice.done` or `slice.failed`
+  with the same body as `GET .../slice`. The watchers are tasks owned by the app: cancelled on
+  shutdown, restarted at startup for slices still in flight (the worker keeps going).
+- Cleanup: `HS_JOB_TTL_HOURS`; a job counts as active at its newest of dir/ingest/slice files; a
+  request without result older than 6 h is treated as abandoned.
 
 **Security (uploads).** The API is LAN-only and unauthenticated, like the rest of it; do not
 expose it to the internet. Limits: `HS_MAX_UPLOAD_MB` per file (enforced while streaming),

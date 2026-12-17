@@ -19,6 +19,7 @@ from headlessslicer.db import Database
 from headlessslicer.events import EventBus
 from headlessslicer.logging import configure_logging
 from headlessslicer.settings_store import SettingsStore
+from headlessslicer.slicejobs import JobBackground
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +43,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings_store = store
         app.state.printer_connection = connection
         await connection.connect(await effective_settings(settings, store))
+        app.state.job_background = background = JobBackground(settings, bus)
+        await background.start()
         log.info(
             "startup complete",
             extra={"version": __version__, "data_dir": str(settings.data_dir)},
@@ -49,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            await background.close()
             await connection.close()
             bus.close()
             await db.close()
