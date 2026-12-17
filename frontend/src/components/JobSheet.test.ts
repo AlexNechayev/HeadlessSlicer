@@ -122,7 +122,7 @@ describe('form', () => {
     await fireEvent.click(screen.getByRole('radio', { name: 'outer' }))
     await fireEvent.click(screen.getByRole('button', { name: '50%' }))
     await fireEvent.click(screen.getByRole('button', { name: 'Slice' }))
-    await screen.findByText(/queue position 2/)
+    await screen.findByText(/position 2/)
     expect(body()).toEqual({
       file_id: 'a',
       process: '0.12mm Fine',
@@ -193,7 +193,7 @@ describe('errors', () => {
     routes['POST /api/jobs/j1/slice'] = () =>
       json(202, { job_id: 'j1', state: 'queued', queue_position: 0 })
     await fireEvent.click(btn)
-    await screen.findByText(/Slicing/)
+    await screen.findByText(/Waiting in queue/)
     expect(JSON.parse(fetchMock.mock.calls.at(-1)![1]!.body as string).arrange).toBe(true)
   })
 })
@@ -202,7 +202,7 @@ describe('progress', () => {
   it('follows events and shows the result', async () => {
     await open()
     await fireEvent.click(screen.getByRole('button', { name: 'Slice' }))
-    await screen.findByText(/queue position 2/)
+    await screen.findByText(/position 2/)
     listener({ type: 'slice.progress', data: { job_id: 'other', state: 'running', percent: 99 } })
     listener({ type: 'slice.progress', data: { job_id: 'j1', state: 'running', percent: 42 } })
     await waitFor(() =>
@@ -216,15 +216,15 @@ describe('progress', () => {
         metadata: { estimated_time_s: 4500, filament_g: 12.34 },
       })
     listener({ type: 'slice.done', data: { job_id: 'j1', state: 'done', ok: true } })
-    await screen.findByText('Done')
+    await screen.findByText('Slice complete')
     expect(await screen.findByText('1 h 15 min')).toBeTruthy()
-    expect(screen.getByText('12.3 g')).toBeTruthy()
+    expect(screen.getByText(/12.3 g/)).toBeTruthy()
   })
 
   it('reports a failed slice', async () => {
     await open()
     await fireEvent.click(screen.getByRole('button', { name: 'Slice' }))
-    await screen.findByText(/queue position/)
+    await screen.findByText(/position/)
     routes['GET /api/jobs/j1/slice'] = () => json(500, {})
     listener({
       type: 'slice.failed',

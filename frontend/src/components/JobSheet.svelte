@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import SliceResult from './SliceResult.svelte'
   import { formatSize, type UploadResult } from '../lib/importApi'
   import { live as appLive, type LiveEvent } from '../lib/ws.svelte'
   import {
@@ -7,10 +8,8 @@
     INFILL_PRESETS,
     SliceApiError,
     errorMessage,
-    formatDuration,
     getActiveSpool,
     getProfiles,
-    getSliceStatus,
     loadDefaults,
     matchFilament,
     submitSlice,
@@ -103,27 +102,13 @@
 
   onMount(() => {
     void load()
-    const off = bus.subscribe(onEvent)
     heading?.focus()
-    return off
   })
 
-  function onEvent(ev: LiveEvent) {
-    if (!ev.type.startsWith('slice.') || ev.data?.job_id !== job.job_id || phase !== 'slicing')
-      return
-    status = {
-      ...(status ?? { job_id: job.job_id, state: 'running' }),
-      ...(ev.data as object),
-    } as SliceStatus
-    if (ev.type === 'slice.done' || ev.type === 'slice.failed') void finish()
-  }
-
-  async function finish() {
-    try {
-      status = await getSliceStatus(job.job_id)
-    } catch {
-      /* keep what the event told us */
-    }
+  // HS-34 replaces this with the pre-print checklist.
+  let printNote = $state('')
+  function placeholderPrint() {
+    printNote = 'Checklist coming next'
   }
 
   async function slice(arrange = false) {
@@ -153,9 +138,6 @@
     if (e.key === 'Escape') onclose()
   }
 
-  const failed = $derived(status?.state === 'failed' || status?.ok === false)
-  const done = $derived(status?.state === 'done' || status?.ok === true)
-  const meta = $derived(status?.metadata ?? null)
   const settingsHref = '#/settings'
 </script>
 
@@ -317,52 +299,16 @@
           {submitting ? 'Starting…' : 'Slice'}
         </button>
       </form>
-    {:else}
-      <!-- Minimal progress/result view; HS-28 replaces it. -->
-      <div class="slicing" aria-live="polite">
-        {#if failed}
-          <p class="err" role="alert">
-            Slicing failed: {status?.error?.message ?? 'unknown error'}
-          </p>
-          <button class="secondary" type="button" onclick={() => (phase = 'form')}>
-            Back to settings
-          </button>
-        {:else if done}
-          <h3>Done</h3>
-          <dl>
-            <dt>Estimated time</dt>
-            <dd>
-              {meta?.estimated_time_s != null
-                ? formatDuration(meta.estimated_time_s)
-                : (meta?.estimated_time ?? 'n/a')}
-            </dd>
-            <dt>Filament</dt>
-            <dd>{meta?.filament_g != null ? `${meta.filament_g.toFixed(1)} g` : 'n/a'}</dd>
-          </dl>
-          <button class="primary" type="button" onclick={onclose}>Close</button>
-        {:else}
-          <p role="status">
-            Slicing…
-            {#if status?.state === 'queued' && status.queue_position != null}
-              queue position {status.queue_position}
-            {:else if status?.percent != null}
-              {Math.round(status.percent)}%
-            {/if}
-          </p>
-          {#if status?.percent != null}
-            <div
-              class="progress"
-              role="progressbar"
-              aria-label="Slicing progress"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow={Math.round(status.percent)}
-            >
-              <div class="bar" style:width="{status.percent}%"></div>
-            </div>
-          {/if}
-        {/if}
-      </div>
+    {:else if status}
+      <SliceResult
+        {status}
+        {bus}
+        presets={{ process, filament }}
+        onback={() => (phase = 'form')}
+        onleave={onclose}
+        onprint={placeholderPrint}
+      />
+      {#if printNote}<p class="hint" role="status">{printNote}</p>{/if}
     {/if}
   </div>
 </div>
