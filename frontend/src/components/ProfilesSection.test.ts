@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULTS_KEY, defaultsStore } from '../lib/defaults.svelte'
+import { loadDefaults } from '../lib/slicingApi'
 import ProfilesSection from './ProfilesSection.svelte'
 
 type Handler = (init: RequestInit | undefined) => unknown
@@ -151,11 +152,13 @@ describe('ProfilesSection', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Save defaults' }))
     await waitFor(() => expect(screen.getByText('Defaults saved.')).toBeTruthy())
     const expected = {
-      processName: '0.12mm Fine',
+      quality: '0.12mm Fine',
       overrides: { supports: 'tree', brim: 'auto', infill: 25 },
     }
     expect(JSON.parse(localStorage.getItem(DEFAULTS_KEY)!)).toEqual(expected)
-    expect(defaultsStore.processName).toBe('0.12mm Fine')
+    expect(DEFAULTS_KEY).toBe('headlessslicer.defaults')
+    expect(loadDefaults()).toEqual(expected)
+    expect(defaultsStore.quality).toBe('0.12mm Fine')
     expect(defaultsStore.overrides.infill).toBe(25)
   })
 

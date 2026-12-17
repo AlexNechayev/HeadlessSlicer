@@ -22,7 +22,7 @@
   let error = $state<string | null>(null)
   let notice = $state<string | null>(null)
 
-  let quality = $state(defaultsStore.processName ?? '')
+  let quality = $state(defaultsStore.quality ?? '')
   let supports = $state<string>(defaultsStore.overrides.supports ?? '')
   let brim = $state<string>(defaultsStore.overrides.brim ?? '')
   let infill = $state<number | string | null>(defaultsStore.overrides.infill)
@@ -93,7 +93,7 @@
       return
     }
     defaultsStore.set({
-      processName: quality || null,
+      quality: quality || null,
       overrides: {
         supports: (supports || null) as SupportMode | null,
         brim: (brim || null) as BrimMode | null,
