@@ -4,7 +4,7 @@
 
 Find a model on Printables from your iPhone, hand it to the app, pick a quality preset, and start the print. Slicing runs on your home server with the same OrcaSlicer engine and profiles you use on the desktop. You get a push notification when the print finishes. No desktop and no cloud are involved.
 
-> **Status: foundation in progress.** The project skeleton (backend, frontend, `make check`) and CI are merged. The Printables spike is done, and it changed how models get in (see below). Nothing is runnable for end users yet.
+> **Status: MVP feature-complete, awaiting acceptance.** Every MVP feature is merged and tested against fakes. What remains is the end-to-end run on a real printer and iPhone (HS-42, HS-05) before tagging v0.1.0. See the [setup guide](docs/setup/install.md).
 
 ---
 
@@ -53,25 +53,26 @@ Every task is a GitHub issue. **One task = one feature = one branch = one PR = o
 
 | Milestone | Tasks | Status |
 |---|---|---|
-| [M0 · Spikes](https://github.com/AlexNechayev/HeadlessSlicer/milestone/1) | 5 | 🚧 1 / 5 (HS-04 ✅) |
-| [M1 · Foundation](https://github.com/AlexNechayev/HeadlessSlicer/milestone/2) | 6 | 🚧 2 / 6 (HS-06 ✅ HS-07 ✅) |
-| [M2 · Printer integration](https://github.com/AlexNechayev/HeadlessSlicer/milestone/3) | 4 | ⏳ Not started |
-| [M3 · Profiles & slicing](https://github.com/AlexNechayev/HeadlessSlicer/milestone/4) | 5 | ⏳ Not started |
-| [M4 · Model ingest & import](https://github.com/AlexNechayev/HeadlessSlicer/milestone/5) | 5 | ⏳ Not started |
-| [M5 · Job flow UI](https://github.com/AlexNechayev/HeadlessSlicer/milestone/6) | 3 | ⏳ Not started |
-| [M6 · Filament (Spoolman)](https://github.com/AlexNechayev/HeadlessSlicer/milestone/7) | 3 | ⏳ Not started |
-| [M7 · Print start & safety](https://github.com/AlexNechayev/HeadlessSlicer/milestone/8) | 2 | ⏳ Not started |
-| [M8 · Notifications](https://github.com/AlexNechayev/HeadlessSlicer/milestone/9) | 3 | ⏳ Not started |
-| [M9 · History](https://github.com/AlexNechayev/HeadlessSlicer/milestone/10) | 2 | ⏳ Not started |
-| [M10 · MVP release v0.1.0](https://github.com/AlexNechayev/HeadlessSlicer/milestone/11) | 3 | ⏳ Not started |
+| [M0 · Spikes](https://github.com/AlexNechayev/HeadlessSlicer/milestone/1) | 5 | 🚧 4 / 5 (HS-05 pending an iPhone test) |
+| [M1 · Foundation](https://github.com/AlexNechayev/HeadlessSlicer/milestone/2) | 6 | ✅ Done |
+| [M2 · Printer integration](https://github.com/AlexNechayev/HeadlessSlicer/milestone/3) | 4 | ✅ Done |
+| [M3 · Profiles & slicing](https://github.com/AlexNechayev/HeadlessSlicer/milestone/4) | 5 | ✅ Done |
+| [M4 · Model ingest & import](https://github.com/AlexNechayev/HeadlessSlicer/milestone/5) | 5 | ✅ Done |
+| [M5 · Job flow UI](https://github.com/AlexNechayev/HeadlessSlicer/milestone/6) | 3 | ✅ Done |
+| [M6 · Filament (Spoolman)](https://github.com/AlexNechayev/HeadlessSlicer/milestone/7) | 3 | ✅ Done |
+| [M7 · Print start & safety](https://github.com/AlexNechayev/HeadlessSlicer/milestone/8) | 2 | ✅ Done |
+| [M8 · Notifications](https://github.com/AlexNechayev/HeadlessSlicer/milestone/9) | 3 | ✅ Done |
+| [M9 · History](https://github.com/AlexNechayev/HeadlessSlicer/milestone/10) | 2 | ✅ Done |
+| [M10 · MVP release v0.1.0](https://github.com/AlexNechayev/HeadlessSlicer/milestone/11) | 3 | 🚧 2 / 3 (HS-42 acceptance) |
 | [M11 · Polish v0.2.0](https://github.com/AlexNechayev/HeadlessSlicer/milestone/12) | 5 | ⏳ Not started |
 
-**Progress: 3 / 46 tasks merged** (HS-25 dropped). Full list with branches and dependencies: [docs/TASKS.md](docs/TASKS.md).
+**Progress: 40 / 46 tasks merged** (HS-25 dropped; HS-32 was covered by HS-27, HS-28 and HS-31). Full list with branches and dependencies: [docs/TASKS.md](docs/TASKS.md).
 
 ## Documentation
 
 - [Product Requirements Document](docs/PRD.md): problem, decisions, features, user flows, edge cases
 - [Task breakdown](docs/TASKS.md): milestones, tasks, branch names, dependencies, workflow
+- [Setup and upgrade guides](docs/README.md): install, profiles, upgrades, troubleshooting
 
 ## Development workflow
 
@@ -82,4 +83,4 @@ Every task is a GitHub issue. **One task = one feature = one branch = one PR = o
 
 ## Getting started
 
-For development: `make install && make check` (needs uv, Node 24, pnpm). The app is not usable end to end yet. Setup instructions will arrive with [HS-41 · Setup and upgrade guide](https://github.com/AlexNechayev/HeadlessSlicer/issues/42).
+To install it, follow the [setup guide](docs/setup/install.md). For development: `make install && make check` (needs uv, Node 24, pnpm).
